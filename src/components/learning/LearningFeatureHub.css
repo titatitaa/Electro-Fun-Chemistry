@@ -19,7 +19,7 @@
   align-items: center;
   gap: .75rem;
   min-height: 64px;
-  padding: .6rem max(1rem, calc((100vw - 1300px) / 2));
+  padding: .6rem max(1rem, calc((100% - 1300px) / 2));
   border-bottom: 1px solid rgba(32, 59, 104, .1);
   background: rgba(255, 255, 255, .96);
   box-shadow: 0 3px 14px rgba(32, 59, 104, .05);
@@ -241,3 +241,18 @@
     margin: 0;
   }
 }
+
+/* Sizing agar Fitur Belajar berada rapi di dalam area main content setelah sidebar */
+@media (min-width: 769px) {
+  .app-layout-sidebar .learning-feature-hub {
+    left: 260px;
+    width: calc(100% - 260px);
+    transition: left var(--transition-normal, 0.28s ease), width var(--transition-normal, 0.28s ease);
+  }
+
+  .app-layout-sidebar.sidebar-is-collapsed .learning-feature-hub {
+    left: 76px;
+    width: calc(100% - 76px);
+  }
+}
+

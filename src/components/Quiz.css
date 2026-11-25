@@ -17,7 +17,7 @@
   justify-content: space-between;
   gap: 1rem;
   min-height: 58px;
-  padding: 0.6rem max(1.25rem, calc((100vw - 1120px) / 2));
+  padding: 0.6rem max(1.25rem, calc((100% - 1120px) / 2));
   border-bottom: 1px solid rgba(32, 56, 100, 0.12);
   background: rgba(255, 249, 239, 0.96);
   color: var(--color-text-muted);
@@ -375,3 +375,18 @@ button.quiz-option {
     grid-template-columns: 1fr;
   }
 }
+
+/* Sizing agar Kuis berada rapi di dalam area main content setelah sidebar */
+@media (min-width: 769px) {
+  .app-layout-sidebar .quiz-page {
+    left: 260px;
+    width: calc(100% - 260px);
+    transition: left var(--transition-normal, 0.28s ease), width var(--transition-normal, 0.28s ease);
+  }
+
+  .app-layout-sidebar.sidebar-is-collapsed .quiz-page {
+    left: 76px;
+    width: calc(100% - 76px);
+  }
+}
+

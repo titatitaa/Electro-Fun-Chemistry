@@ -72,7 +72,14 @@ function BenchDiagram({ particles, isPowered, isDissolved, lampLevel, solution, 
   const fillHeight = Math.max(12, Math.min(93, volume * 0.39))
 
   return (
-    <svg className={`lab-bench-diagram${isPowered ? ' is-powered' : ''}`} style={{ width: `${zoom * 100}%` }} viewBox="0 0 760 410" role="img" aria-label="Rangkaian uji daya hantar dengan baterai, lampu, elektroda, dan larutan">
+    <svg
+      className={`lab-bench-diagram${isPowered ? ' is-powered' : ''}`}
+      style={{ width: `${zoom * 100}%` }}
+      viewBox="0 0 760 410"
+      preserveAspectRatio="xMidYMid meet"
+      role="img"
+      aria-label="Rangkaian uji daya hantar dengan baterai, lampu, elektroda, dan larutan"
+    >
       <defs>
         <linearGradient id="labLiquid" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor="#bfe7d7" stopOpacity=".82" />
@@ -130,7 +137,7 @@ function BenchDiagram({ particles, isPowered, isDissolved, lampLevel, solution, 
           <circle cx={index % 2 ? 589 : 484} cy="284" r="2" />
         </g>
       ))}
-      <text x="435" y="31" fill="#78877c" fontSize="11">Representasi partikel tidak berskala jumlah molekul nyata</text>
+      <text x="540" y="31" textAnchor="middle" fill="#78877c" fontSize="11">Representasi partikel tidak berskala jumlah molekul nyata</text>
     </svg>
   )
 }
@@ -542,7 +549,7 @@ export default function VirtualLab({ onClose, onOpenJournal, user }) {
                   <button type="button" onClick={diluteSolution}>Tambah 50 mL air</button>
                 </div>
               </div>
-              <div className="lab-diagram-zoom" style={{ height: `${Math.max(260, 360 * zoom)}px` }}>
+              <div className="lab-diagram-zoom" style={{ height: zoom > 1 ? `${Math.max(260, 360 * zoom)}px` : undefined }}>
                 <BenchDiagram particles={particles} isPowered={powered} isDissolved={dissolved || solution.category === 'air'} lampLevel={result.lampLevel} solution={solution} volume={volume} zoom={zoom} />
               </div>
               <div className="lab-zoom-controls">

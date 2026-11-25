@@ -20,7 +20,7 @@
   align-items: center;
   gap: 1rem;
   min-height: 68px;
-  padding: .65rem max(1.25rem, calc((100vw - 1400px) / 2));
+  padding: .65rem max(1.25rem, calc((100% - 1400px) / 2));
   border-bottom: 1px solid rgba(32, 56, 100, .1);
   background: rgba(255, 255, 255, .96);
   box-shadow: 0 3px 14px rgba(32, 56, 100, .05);
@@ -68,12 +68,14 @@
 
 .virtual-lab-content {
   width: min(1400px, calc(100% - 2.5rem));
+  max-width: 100%;
   margin: 1.2rem auto 3rem;
+  box-sizing: border-box;
 }
 
 .lab-intro {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(240px, .65fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, .65fr);
   align-items: center;
   gap: 1.5rem;
   margin-bottom: 1rem;
@@ -155,7 +157,7 @@
 
 .lab-procedure {
   display: grid;
-  grid-template-columns: minmax(210px, .7fr) minmax(0, 1.8fr);
+  grid-template-columns: minmax(0, .7fr) minmax(0, 1.8fr);
   gap: .75rem 1.5rem;
   margin-bottom: 1rem;
   padding: clamp(1rem, 2vw, 1.35rem);
@@ -237,7 +239,7 @@
 
 .lab-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(340px, .75fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr);
   gap: 1rem;
   align-items: start;
 }
@@ -247,6 +249,8 @@
 .lab-results,
 .lab-secondary-section {
   min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: clamp(1rem, 2vw, 1.35rem);
   border: 1px solid rgba(32, 56, 100, .1);
   border-radius: 18px;
@@ -302,7 +306,9 @@
   display: block;
   width: 100%;
   max-width: none;
-  min-height: 260px;
+  min-width: 0;
+  height: auto;
+  aspect-ratio: 760 / 410;
   border-radius: 14px;
   background:
     radial-gradient(ellipse at 68% 58%, rgba(217, 240, 226, .8), transparent 45%),
@@ -310,8 +316,11 @@
 }
 
 .lab-diagram-zoom {
+  width: 100%;
+  max-width: 100%;
   overflow: auto;
   border-radius: 14px;
+  box-sizing: border-box;
 }
 
 .lab-zoom-controls {
@@ -1054,9 +1063,10 @@
   to { stroke-dashoffset: -42; }
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1024px) {
   .lab-workspace {
     grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
   }
 
   .lab-results {
@@ -1068,16 +1078,17 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .virtual-lab-header {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: .4rem;
-    min-height: 60px;
-    padding: .45rem .55rem;
+    gap: .5rem;
+    min-height: 56px;
+    padding: .5rem .75rem;
   }
 
   .virtual-lab-header > div {
     text-align: left;
+    min-width: 0;
   }
 
   .virtual-lab-header > div > span {
@@ -1085,25 +1096,32 @@
   }
 
   .virtual-lab-header > div > strong {
-    font-size: .72rem;
+    font-size: .8rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .virtual-lab-back,
   .virtual-lab-print {
-    padding: .45rem .55rem;
-    font-size: .66rem;
+    min-height: 38px;
+    padding: .45rem .75rem;
+    font-size: .72rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .virtual-lab-content {
     width: calc(100% - 1rem);
-    margin-top: .65rem;
+    margin: .75rem auto 2.5rem;
   }
 
   .lab-intro {
     grid-template-columns: 1fr;
     gap: .75rem;
     padding: 1rem;
-    border-radius: 15px;
+    border-radius: 16px;
   }
 
   .lab-intro h1 {
@@ -1111,110 +1129,291 @@
   }
 
   .lab-research-question {
-    font-size: .72rem;
+    font-size: .74rem;
   }
 
+  /* Navigasi Tab Praktikum: 2 kolom seimbang di layar mobile */
   .lab-tabs {
-    gap: .15rem;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: .35rem;
+    padding: .35rem;
   }
 
   .lab-tabs button {
     min-width: 0;
-    padding: .58rem .25rem;
-    font-size: .65rem;
-    overflow-wrap: anywhere;
+    min-height: 42px;
+    padding: .5rem .35rem;
+    font-size: .72rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
   }
 
   .lab-procedure {
     grid-template-columns: 1fr;
     gap: .7rem;
-    padding: .8rem;
+    padding: .85rem;
     border-radius: 14px;
   }
 
   .lab-procedure-list {
     grid-template-columns: 1fr;
-    gap: .4rem;
+    gap: .45rem;
   }
 
   .lab-procedure-safety {
     grid-column: auto;
   }
 
-  .lab-zoom-controls {
-    gap: .3rem;
-    font-size: .62rem;
-  }
-
-  .lab-zoom-controls input {
-    width: 58px;
-  }
-
+  /* Workspace & Bench Container: Bebas horizontal scroll */
   .lab-workspace {
-    gap: .65rem;
+    gap: .85rem;
   }
 
   .lab-bench,
   .lab-control-panel,
   .lab-results,
   .lab-secondary-section {
-    padding: .8rem;
-    border-radius: 14px;
-  }
-
-  .lab-bench-toolbar {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .lab-bench-toolbar > span {
-    font-size: .58rem;
-  }
-
-  .lab-bench-toolbar button {
-    padding: .33rem .4rem;
-    font-size: .58rem;
-  }
-
-  .lab-bench-diagram {
-    min-width: 560px;
-    max-width: none;
+    padding: .85rem;
+    border-radius: 16px;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .lab-bench {
+    overflow-x: hidden;
+  }
+
+  .lab-bench-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .5rem;
+  }
+
+  .lab-bench-toolbar > span {
+    font-size: .68rem;
+  }
+
+  .lab-bench-toolbar > div {
+    display: flex;
+    gap: .4rem;
+    flex-wrap: wrap;
+  }
+
+  .lab-bench-toolbar button {
+    min-height: 38px;
+    padding: .45rem .75rem;
+    font-size: .72rem;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Diagram Rangkaian: Skala proporsional 100% tanpa terpotong */
+  .lab-bench-diagram {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    aspect-ratio: 760 / 410;
+  }
+
+  .lab-diagram-zoom {
+    height: auto !important;
+    min-height: 0 !important;
     overflow-x: auto;
+    overflow-y: hidden;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 14px;
   }
 
+  /* Kontrol Zoom: Sentuhan mudah di mobile */
+  .lab-zoom-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .45rem;
+    margin-top: .6rem;
+    font-size: .72rem;
+  }
+
+  .lab-zoom-controls span {
+    width: 100%;
+    margin-bottom: .2rem;
+  }
+
+  .lab-zoom-controls button {
+    width: 36px;
+    height: 36px;
+    font-size: 1.15rem;
+    border-radius: 8px;
+  }
+
+  .lab-zoom-controls input {
+    flex: 1;
+    min-width: 80px;
+    height: 36px;
+  }
+
+  /* Tool Cards Peralatan Virtual */
   .lab-tools {
-    min-width: 520px;
+    min-width: 0 !important;
+    width: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+    gap: .45rem;
+    margin-top: .65rem;
   }
 
-  .lab-model-note {
-    min-width: 520px;
+  .lab-tools > div {
+    padding: .45rem .3rem;
   }
 
-  .lab-fields-grid {
-    gap: .55rem;
+  .lab-tools > div > span {
+    font-size: 1rem;
   }
 
-  .lab-field select {
+  .lab-tools strong {
     font-size: .66rem;
   }
 
+  .lab-tools small {
+    font-size: .6rem;
+  }
+
+  .lab-model-note {
+    min-width: 0 !important;
+    width: 100%;
+    font-size: .68rem;
+    line-height: 1.5;
+  }
+
+  /* Kontrol Panel Form & Slider */
+  .lab-control-panel {
+    gap: .8rem;
+  }
+
+  .lab-panel-title h2 {
+    font-size: .98rem;
+  }
+
+  .lab-stage-track {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .3rem;
+    padding: .45rem .25rem;
+  }
+
+  .lab-stage-track button {
+    min-height: 42px;
+    padding: .3rem .1rem;
+  }
+
+  .lab-stage-track button i {
+    width: 22px;
+    height: 22px;
+    font-size: .65rem;
+  }
+
   .lab-stage-track button span {
-    font-size: .52rem;
+    font-size: .55rem;
+  }
+
+  .lab-field select,
+  .lab-note-field select {
+    height: 42px;
+    font-size: .76rem;
+    padding: 0 .65rem;
+  }
+
+  .lab-fields-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6rem;
+  }
+
+  /* Volume slider melebar penuh agar mudah digeser */
+  .lab-fields-grid label:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+
+  .lab-action-grid,
+  .lab-run-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+  }
+
+  .lab-tool-button,
+  .lab-secondary-button,
+  .lab-primary-button {
+    min-height: 44px;
+    font-size: .78rem;
+    padding: .55rem .75rem;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .lab-feedback-line {
+    min-height: 38px;
+    font-size: .72rem;
+    padding: .5rem .75rem;
+  }
+
+  /* Hasil Sensor Model */
+  .lab-results {
+    gap: .8rem;
+  }
+
+  .lab-results-heading h2 {
+    font-size: .98rem;
+  }
+
+  .lab-results-heading .lab-secondary-button {
+    min-height: 38px;
+    padding: .45rem .75rem;
+    font-size: .72rem;
   }
 
   .lab-measurements {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
   }
 
-  .lab-results-heading h2 {
-    font-size: .95rem;
+  .lab-measurement {
+    padding: .6rem .55rem;
+    gap: .15rem;
   }
 
-  .lab-results-heading .lab-secondary-button {
+  .lab-measurement > span {
+    font-size: .65rem;
+  }
+
+  .lab-measurement > strong {
+    font-size: .88rem;
+  }
+
+  .lab-measurement > small {
     font-size: .62rem;
+  }
+
+  .lab-mode-tabs {
+    display: flex;
+    gap: .3rem;
+  }
+
+  .lab-mode-tabs button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 38px;
+    font-size: .72rem;
+    padding: .45rem .3rem;
   }
 
   .lab-compare-selects {
@@ -1233,6 +1432,26 @@
 
   .lab-worksheet-summary {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .lab-tools {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .lab-intro h1 {
+    font-size: 1.3rem;
+  }
+
+  .lab-procedure-list {
+    grid-template-columns: 1fr;
+  }
+
+  .lab-chart-row {
+    grid-template-columns: 52px minmax(36px, 1fr) 76px;
+    gap: .3rem;
+    font-size: .6rem;
   }
 }
 
@@ -1293,3 +1512,18 @@
     break-inside: avoid;
   }
 }
+
+/* Sizing agar Laboratorium Mini berada rapi di dalam area main content setelah sidebar */
+@media (min-width: 769px) {
+  .app-layout-sidebar .virtual-lab {
+    left: 260px;
+    width: calc(100% - 260px);
+    transition: left var(--transition-normal, 0.28s ease), width var(--transition-normal, 0.28s ease);
+  }
+
+  .app-layout-sidebar.sidebar-is-collapsed .virtual-lab {
+    left: 76px;
+    width: calc(100% - 76px);
+  }
+}
+

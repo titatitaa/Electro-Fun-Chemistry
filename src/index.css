@@ -95,7 +95,8 @@ a {
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 0 1.5rem;
+  padding: 0 clamp(1rem, 2vw, 1.5rem);
+  box-sizing: border-box;
 }
 
 /* ==========================================================
@@ -351,9 +352,15 @@ a {
 
 .hero-grid {
   display: grid;
-  grid-template-columns: 1fr 1.15fr;
-  gap: 3rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: clamp(1.25rem, 2.5vw, 2.5rem);
   align-items: center;
+}
+
+.hero-content,
+.apparatus-wrapper {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .hero-badge-pill {
@@ -784,11 +791,13 @@ g:nth-child(4n) > .particle-ion {
 /* Module Grid */
 .modules-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1rem, 2vw, 2rem);
 }
 
 .module-card {
+  min-width: 0;
+  max-width: 100%;
   background: var(--color-white);
   border-radius: var(--radius-xl);
   padding: 2rem 1.75rem;
@@ -1053,9 +1062,13 @@ g:nth-child(4n) > .particle-ion {
 
 .footer-grid {
   display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr;
-  gap: 2.5rem;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(1.25rem, 2.5vw, 2.5rem);
   margin-bottom: 2.5rem;
+}
+
+.footer-grid > div {
+  min-width: 0;
 }
 
 .footer-brand-title {
@@ -1119,20 +1132,27 @@ g:nth-child(4n) > .particle-ion {
 /* ==========================================================
    RESPONSIVE DESIGN (TABLETS & PHONES)
    ========================================================== */
-@media (max-width: 992px) {
+@media (max-width: 1024px) {
   .hero-grid {
     grid-template-columns: 1fr;
-    gap: 2.5rem;
+    gap: 2.25rem;
+  }
+
+  .apparatus-wrapper {
+    max-width: 540px;
+    margin: 0 auto;
+    width: 100%;
+    box-sizing: border-box;
   }
 
   .modules-grid {
-    grid-template-columns: 1fr;
-    max-width: 580px;
-    margin: 0 auto;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.25rem;
   }
 
   .footer-grid {
     grid-template-columns: 1fr 1fr;
+    gap: 2rem;
   }
 }
 
@@ -1162,8 +1182,15 @@ g:nth-child(4n) > .particle-ion {
     gap: 0.4rem;
   }
 
+  .modules-grid {
+    grid-template-columns: 1fr;
+    max-width: 580px;
+    margin: 0 auto;
+  }
+
   .footer-grid {
     grid-template-columns: 1fr;
+    gap: 1.75rem;
   }
 
   .footer-bottom {
@@ -1171,3 +1198,102 @@ g:nth-child(4n) > .particle-ion {
     text-align: center;
   }
 }
+
+@media (max-width: 480px) {
+  .hero-title {
+    font-size: 1.85rem;
+  }
+
+  .hero-description {
+    font-size: 0.95rem;
+  }
+
+  .hero-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .hero-actions .btn-primary,
+  .hero-actions .btn-secondary {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .section-title {
+    font-size: 1.85rem;
+  }
+}
+
+/* ==========================================================
+   TOOLS GRID COMPONENT
+   ========================================================== */
+.tools-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.tool-card {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 16px;
+  text-align: center;
+  text-decoration: none;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tool-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.tool-shape {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  margin: 0 auto 12px;
+  line-height: 1;
+}
+
+.tool-card h3 {
+  font-size: 16px;
+  margin: 0 0 4px;
+  color: inherit;
+  word-break: break-word;
+}
+
+.tool-card p {
+  font-size: 13px;
+  color: #64748b;
+  margin: 0;
+  word-break: break-word;
+}
+
+.tool-card:focus-visible {
+  outline: 3px solid #4f46e5;
+  outline-offset: 3px;
+}
+
+@media (max-width: 400px) {
+  .tools-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .tool-card {
+    padding: 12px;
+  }
+}
+

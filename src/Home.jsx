@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import Navbar from './components/Navbar.jsx'
+import Sidebar from './components/Sidebar.jsx'
 import HeroSection from './components/HeroSection.jsx'
 import TopicCards from './components/TopicCards.jsx'
 import ModuleLesson from './components/ModuleLesson.jsx'
@@ -7,12 +8,21 @@ import Quiz from './components/Quiz.jsx'
 import ExpandedCourse from './components/ExpandedCourse.jsx'
 import VirtualLab from './components/VirtualLab.jsx'
 import LearningFeatureHub from './components/learning/LearningFeatureHub.jsx'
+import ToolsGrid from './components/ToolsGrid.jsx'
+import RiwayatNilai from './components/RiwayatNilai.jsx'
 import { recordLearningActivity } from './data/learningStore.js'
 import { saveQuizResult, DEFAULT_CLASS_CODE } from './auth.js'
 
-export default function Home({ user }) {
+export default function Home({ user, onOpenTeacherDashboard }) {
   const progressKey = `electrofun_progress:${user?.id || 'anonymous'}`
   const [activeNav, setActiveNav] = useState('beranda')
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return window.innerWidth <= 1024
+    }
+    return false
+  })
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [activeModal, setActiveModal] = useState(null) // 'modul-1', 'modul-2', 'modul-3', 'kuis', 'lab'
   const [learningActivityVersion, setLearningActivityVersion] = useState(0)
   const [quizModuleId, setQuizModuleId] = useState(null)
@@ -64,8 +74,44 @@ export default function Home({ user }) {
       setActiveModal('virtual-lab')
       return
     }
+    if (targetId === 'riwayat-nilai') {
+      setActiveModal('riwayat-nilai')
+      return
+    }
+    if (targetId === 'lkpd') {
+      handleOpenLearningFeatures('digital-journal')
+      return
+    }
+    if (targetId === 'simulasi') {
+      handleOpenLab()
+      return
+    }
+    if (targetId === 'grafik') {
+      handleOpenLearningFeatures('progress')
+      return
+    }
+    if (targetId === 'video') {
+      handleSelectModule('modul-1')
+      return
+    }
+    if (targetId === 'guru') {
+      if (onOpenTeacherDashboard) {
+        onOpenTeacherDashboard()
+      }
+      return
+    }
+    if (targetId === 'panduan') {
+      setActiveModal('lab-guide')
+      return
+    }
+    if (targetId === 'beranda') {
+      closeModal()
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
     const elem = document.getElementById(targetId)
     if (elem) {
+      closeModal()
       elem.scrollIntoView({ behavior: 'smooth' })
     }
   }
@@ -138,30 +184,124 @@ export default function Home({ user }) {
     setQuizModuleId(null)
   }
 
-  // Close modal on Escape key
+  // Close modal and mobile menu on Escape key
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') closeModal()
+      if (e.key === 'Escape') {
+        closeModal()
+        setMobileMenuOpen(false)
+      }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
+  // Lock body scroll when mobile menu drawer is open
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = ''
+    }
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [mobileMenuOpen])
+
   return (
-    <div className="electrofun-home-page">
-      {/* 1. Navbar */}
-      <Navbar
+    <div className={`app-layout-sidebar ${sidebarCollapsed ? 'sidebar-is-collapsed' : ''}`}>
+      {/* Sidebar Kiri */}
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
         activeNav={activeNav}
         onNavigate={handleNavigate}
         onStartLearning={handleStartLearning}
-        onOpenLearningFeatures={() => handleOpenLearningFeatures()}
+        onOpenLab={handleOpenLab}
+        onStartQuiz={handleStartQuiz}
+        onOpenLearningFeatures={handleOpenLearningFeatures}
+        onOpenTeacherDashboard={onOpenTeacherDashboard}
+        user={user}
       />
+
+      <div className="main-viewport-content">
+        {/* Mobile Header (App Bar) - Khusus layar <= 768px */}
+        <header className="mobile-app-bar" aria-label="Mobile Navigation Bar">
+          <button
+            type="button"
+            className="mobile-hamburger-btn"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Buka Menu Navigasi"
+            aria-expanded={mobileMenuOpen}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <line x1="4" y1="18" x2="20" y2="18" />
+            </svg>
+          </button>
+
+          <div className="mobile-app-bar-brand">
+            <div className="mobile-app-bar-logo" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M10 2v5.5L4.4 17.5A2.1 2.1 0 0 0 6.2 21h11.6a2.1 2.1 0 0 0 1.8-3.5L14 7.5V2" />
+                <path d="M8.5 2h7" />
+                <path d="M7 16h10" />
+                <path d="M12 9l-1 3.5h2l-1 3.5" stroke="#F4A340" strokeWidth="2.2" strokeLinejoin="bevel" />
+              </svg>
+            </div>
+            <span className="mobile-app-bar-title">
+              <span className="brand-electro">CHEMISTRY</span>
+              <span className="brand-fun">LAB</span>
+            </span>
+          </div>
+
+          <div className="mobile-app-bar-actions">
+            <button
+              type="button"
+              className="mobile-guide-btn"
+              onClick={() => handleNavigate('panduan')}
+              title="Buka Panduan"
+              aria-label="Panduan"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="mobile-start-btn"
+              onClick={handleStartLearning}
+              title="Mulai Belajar"
+            >
+              Mulai
+            </button>
+          </div>
+        </header>
+
+        <div className="electrofun-home-page">
+          {/* 1. Navbar */}
+          <Navbar
+            activeNav={activeNav}
+            onNavigate={handleNavigate}
+            onStartLearning={handleStartLearning}
+            onOpenLearningFeatures={() => handleOpenLearningFeatures()}
+          />
 
       {/* 2. Hero Section */}
       <HeroSection
         onStartLearning={handleStartLearning}
         onOpenLab={handleOpenLab}
       />
+
+      {/* Tools Grid Section (Menu Alat Pembelajaran) */}
+      <section className="container tools-grid-section" style={{ margin: '2rem auto 1rem' }} aria-label="Menu Alat Pembelajaran">
+        <ToolsGrid />
+      </section>
 
       {/* Anonymous Learning Progress Status Bar */}
       <section className="container" style={{ margin: '1rem auto 0' }} aria-label="Status Progres Belajar">
@@ -176,14 +316,17 @@ export default function Home({ user }) {
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '1rem'
+            gap: '1rem',
+            width: '100%',
+            boxSizing: 'border-box'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', flex: '1 1 280px', minWidth: 0 }}>
             <div
               style={{
                 width: '42px',
                 height: '42px',
+                minWidth: '42px',
                 borderRadius: '50%',
                 background: 'var(--color-teal-light)',
                 color: 'var(--color-teal)',
@@ -191,16 +334,17 @@ export default function Home({ user }) {
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontWeight: '800',
-                fontSize: '1rem'
+                fontSize: '1rem',
+                flexShrink: 0
               }}
             >
               {completedModules.length}/3
             </div>
-            <div>
-              <div style={{ fontSize: '0.94rem', fontWeight: '800', color: 'var(--color-navy)' }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ fontSize: '0.94rem', fontWeight: '800', color: 'var(--color-navy)', wordBreak: 'break-word' }}>
                 Progres Belajar Siswa (Tersimpan Lokal & Anonim)
               </div>
-              <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
+              <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', wordBreak: 'break-word' }}>
                 {completedModules.length === 0
                   ? 'Kamu belum menyelesaikan modul. Ayo mulai perjalanan dari Modul 1!'
                   : completedModules.length === 3
@@ -210,11 +354,11 @@ export default function Home({ user }) {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
             <button
               type="button"
               className="btn-primary"
-              style={{ padding: '0.45rem 1.15rem', fontSize: '0.88rem' }}
+              style={{ padding: '0.45rem 1.15rem', fontSize: '0.88rem', whiteSpace: 'nowrap' }}
               onClick={handleStartLearning}
             >
               Lanjutkan Belajar
@@ -369,9 +513,16 @@ export default function Home({ user }) {
           activityVersion={learningActivityVersion}
         />
       )}
+      {activeModal === 'riwayat-nilai' && (
+        <RiwayatNilai
+          user={user}
+          onClose={closeModal}
+          onStartQuiz={handleStartQuiz}
+        />
+      )}
 
       {/* Legacy quick preview */}
-      {activeModal && !activeModal.startsWith('module-page:') && !activeModal.startsWith('learning-tools') && activeModal !== 'quiz-page' && activeModal !== 'virtual-lab' && (
+      {activeModal && !activeModal.startsWith('module-page:') && !activeModal.startsWith('learning-tools') && activeModal !== 'quiz-page' && activeModal !== 'virtual-lab' && activeModal !== 'riwayat-nilai' && (
         <div
           className="modal-backdrop"
           onClick={closeModal}
@@ -630,6 +781,8 @@ export default function Home({ user }) {
           </div>
         </div>
       </footer>
+        </div>
+      </div>
     </div>
   )
 }

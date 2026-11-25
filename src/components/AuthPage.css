@@ -24,7 +24,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 8px max(24px, calc((100vw - 1200px) / 2));
+  padding: 8px max(24px, calc((100% - 1200px) / 2));
   border-bottom: 1px solid rgba(47, 74, 56, .12);
   background: #f5f4ed;
   color: #526357;
@@ -112,7 +112,7 @@
 .account-tools {
   position: relative;
   z-index: 3;
-  padding: 0 max(24px, calc((100vw - 1200px) / 2));
+  padding: 0 max(24px, calc((100% - 1200px) / 2));
   background: #f5f4ed;
   color: #526357;
   font: 500 12px 'DM Sans', sans-serif;
