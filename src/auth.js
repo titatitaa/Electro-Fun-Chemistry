@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Autentikasi dan Manajemen Sesi Pengguna
  * Terintegrasi dengan Firebase Authentication & Cloud Firestore
  *
@@ -134,8 +134,7 @@ export async function registerUser({ name, username, email, className, school = 
   const isTeacher = role === 'teacher'
   const finalClassName = isTeacher ? 'Guru Pengajar' : (className || 'X')
   // Baik siswa baru maupun guru otomatis terhubung dengan DEFAULT_CLASS_CODE ('KIMIA-X1')
-  const defaultClass = DEFAULT_CLASS_CODE
-
+  const defaultClass = isTeacher ? DEFAULT_CLASS_CODE : null
   // 1. Buat akun di Firebase Auth
   const credential = await createUserWithEmailAndPassword(auth, cleanEmail, password)
   const firebaseUser = credential.user
@@ -162,7 +161,22 @@ export async function registerUser({ name, username, email, className, school = 
     lastLoginAt: serverTimestamp(),
   }
 
-  await setDoc(doc(db, 'users', firebaseUser.uid), userDocData)
+  // Simpan profil pengguna ke Firestore setelah akun Auth berhasil dibuat.
+  try {
+    await setDoc(doc(db, 'users', firebaseUser.uid), {
+      ...userDocData,
+      role: isTeacher ? 'teacher' : 'student',
+    })
+  } catch (error) {
+    console.error('Gagal membuat profil Firestore:', {
+      code: error.code,
+      message: error.message,
+      uid: firebaseUser.uid,
+    })
+    throw new Error(
+      `Akun berhasil dibuat, tetapi profil Firestore gagal disimpan: ${error.message}`
+    )
+  }
 
   const activeUser = {
     id: firebaseUser.uid,
@@ -283,34 +297,24 @@ export async function loginUser({ identifier, password, remember = true }) {
   let className = role === 'teacher' ? 'Guru Pengajar' : 'X'
   let name = firebaseUser.displayName || targetEmail.split('@')[0]
   let username = normalizeUsername(name)
-  let classCode = role === 'teacher' ? DEFAULT_CLASS_CODE : DEFAULT_CLASS_CODE
+  let classCode = role === 'teacher' ? DEFAULT_CLASS_CODE : null
   let school = ''
 
   try {
     const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid))
+
     if (userDoc.exists()) {
       const data = userDoc.data()
+
       if (data.name) name = data.name
       if (data.username) username = data.username
       if (data.className) className = data.className
       if (data.school) school = data.school
-      // Pertahankan kode kelas yang sudah ada, berikan fallback default jika sebelumnya null
-      if (data.classCode) {
-        classCode = data.classCode
-      } else if (role === 'student') {
-        classCode = DEFAULT_CLASS_CODE
-      }
 
-      // Perlindungan server-side role: verifikasi ulang role terhadap whitelist resmi
       role = enforceUserRole(firebaseUser.email, data.role)
-      if (role === 'teacher') {
-        classCode = classCode || DEFAULT_CLASS_CODE
-      } else if (role === 'student' && !classCode && !data.leftClassAt) {
-        // Auto-healing akun siswa lama yang belum pernah terhubung ke kelas
-        classCode = DEFAULT_CLASS_CODE
-        // Picu rekonsiliasi riwayat kuis lama siswa ini yang belum ber-classCode
-        reconcileStudentSubmissions(firebaseUser.uid, DEFAULT_CLASS_CODE).catch(() => {})
-      }
+      classCode = role === 'teacher'
+        ? (data.classCode || DEFAULT_CLASS_CODE)
+        : (data.classCode || null)
 
       await updateDoc(doc(db, 'users', firebaseUser.uid), {
         lastLoginAt: serverTimestamp(),
@@ -319,9 +323,8 @@ export async function loginUser({ identifier, password, remember = true }) {
       })
     }
   } catch (err) {
-    console.warn('Gagal membaca profil Firestore saat login:', err)
+    console.warn('Gagal membaca atau memperbarui profil Firestore saat login:', err)
   }
-
   const activeUser = {
     id: firebaseUser.uid,
     uid: firebaseUser.uid,
@@ -425,33 +428,21 @@ export async function getCurrentUser() {
 
   try {
     const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid))
+
     if (userDoc.exists()) {
       const data = userDoc.data()
+
       if (data.name) name = data.name
       if (data.username) username = data.username
       if (data.className) className = data.className
       if (data.school) school = data.school
       if (data.classCode) classCode = data.classCode
-      role = enforceUserRole(firebaseUser.email, data.role)
 
-      // Auto-healing: Jika akun siswa lama belum pernah memiliki classCode (dan bukan keluar secara sengaja)
-      if (role === 'student' && !classCode && !data.leftClassAt) {
-        classCode = DEFAULT_CLASS_CODE
-        try {
-          await updateDoc(doc(db, 'users', firebaseUser.uid), {
-            classCode: DEFAULT_CLASS_CODE,
-            autoAssignedAt: serverTimestamp(),
-          })
-          reconcileStudentSubmissions(firebaseUser.uid, DEFAULT_CLASS_CODE).catch(() => {})
-        } catch (errAuto) {
-          console.warn('Gagal auto-update classCode siswa lama pada getCurrentUser:', errAuto)
-        }
-      }
+      role = enforceUserRole(firebaseUser.email, data.role)
     }
   } catch (err) {
     console.warn('Gagal membaca profil Firestore saat getCurrentUser:', err)
   }
-
   const verifiedUser = {
     id: firebaseUser.uid,
     name,
@@ -485,27 +476,28 @@ export function subscribeToAuth(callback) {
       let className = role === 'teacher' ? 'Guru Pengajar' : 'X'
       let name = firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Pengguna'
       let username = normalizeUsername(name)
-      let classCode = DEFAULT_CLASS_CODE
+      let classCode = role === 'teacher' ? DEFAULT_CLASS_CODE : null
       let school = ''
 
       try {
         const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid))
+
         if (userDoc.exists()) {
           const data = userDoc.data()
+
           if (data.name) name = data.name
           if (data.username) username = data.username
           if (data.className) className = data.className
           if (data.school) school = data.school
-          if (data.classCode) {
-            classCode = data.classCode
-          } else if (role === 'student') {
-            classCode = DEFAULT_CLASS_CODE
-          }
+
+          role = enforceUserRole(firebaseUser.email, data.role)
+          classCode = role === 'teacher'
+            ? (data.classCode || DEFAULT_CLASS_CODE)
+            : (data.classCode || null)
         }
       } catch (err) {
         console.warn('Gagal membaca doc auth listener:', err)
       }
-
       const user = {
         id: firebaseUser.uid,
         uid: firebaseUser.uid,
@@ -665,46 +657,86 @@ export async function reconcileStudentSubmissions(userId, targetClassCode = DEFA
  * Siswa bergabung ke kelas menggunakan kode kelas (contoh: KIMIA-X1)
  */
 export async function joinClass(userId, classCode) {
+  const firebaseUser = auth.currentUser
+
+  if (!firebaseUser) {
+    throw new Error('Sesi login tidak ditemukan. Silakan login kembali.')
+  }
+
+  if (firebaseUser.uid !== userId) {
+    throw new Error('ID pengguna tidak sesuai dengan sesi login.')
+  }
+
   const cleanCode = String(classCode || '').trim().toUpperCase()
 
   if (!isValidClassCode(cleanCode)) {
-    throw new Error(`Kode kelas "${cleanCode}" tidak ditemukan. Pastikan kode kelas sesuai (contoh: ${DEFAULT_CLASS_CODE}).`)
+    throw new Error(
+      `Kode kelas "${cleanCode}" tidak ditemukan. Pastikan kode kelas sesuai (contoh: ${DEFAULT_CLASS_CODE}).`
+    )
   }
 
-  // Update field classCode di Cloud Firestore
-  await updateDoc(doc(db, 'users', userId), {
-    classCode: cleanCode,
-    joinedClassAt: serverTimestamp(),
-  })
+  const userRef = doc(db, 'users', userId)
 
-  // Rekonsiliasi riwayat kuis lama milik siswa ini yang belum memiliki classCode
   try {
-    await reconcileStudentSubmissions(userId, cleanCode)
-  } catch (errRec) {
-    console.warn('Rekonsiliasi kuis saat joinClass terlewati:', errRec)
-  }
+    await setDoc(userRef, {
+      uid: firebaseUser.uid,
+      email: firebaseUser.email,
+      role: 'student',
+      classCode: cleanCode,
+      joinedClassAt: serverTimestamp(),
+    }, { merge: true })
 
-  // Perbarui sesi lokal
-  const user = await getCurrentUser()
-  if (user) {
-    user.classCode = cleanCode
-    localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(user))
-    return user
-  }
+    const user = await getCurrentUser()
 
-  return { id: userId, classCode: cleanCode }
+    if (user) {
+      user.uid = firebaseUser.uid
+      user.id = firebaseUser.uid
+      user.email = firebaseUser.email
+      user.role = 'student'
+      user.classCode = cleanCode
+
+      localStorage.setItem(
+        LOCAL_SESSION_KEY,
+        JSON.stringify(user)
+      )
+
+      return user
+    }
+
+    return {
+      id: firebaseUser.uid,
+      uid: firebaseUser.uid,
+      email: firebaseUser.email,
+      role: 'student',
+      classCode: cleanCode,
+    }
+  } catch (error) {
+    console.error('Gagal bergabung ke kelas:', error)
+    throw error
+  }
 }
 
 /**
  * Siswa keluar dari kelas saat ini
  */
 export async function leaveClass(userId) {
+  const firebaseUser = auth.currentUser
+
+  if (!firebaseUser) {
+    throw new Error('Sesi login tidak ditemukan. Silakan login kembali.')
+  }
+
+  if (firebaseUser.uid !== userId) {
+    throw new Error('ID pengguna tidak sesuai dengan sesi login.')
+  }
+
   await updateDoc(doc(db, 'users', userId), {
     classCode: null,
     leftClassAt: serverTimestamp(),
   })
 
   const user = await getCurrentUser()
+
   if (user) {
     user.classCode = null
     localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(user))
@@ -756,7 +788,7 @@ export async function submitQuizSubmission({
     userId,
     userName: userName || 'Siswa',
     userEmail: userEmail || '',
-    classCode: classCode || DEFAULT_CLASS_CODE,
+    classCode: classCode ?? null,
     moduleId,
     moduleTitle: moduleTitle || moduleId,
     attemptType,
@@ -779,7 +811,34 @@ export async function submitQuizSubmission({
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     try {
       // Gunakan setDoc dengan targetDocId deterministik agar operasi idempoten
-      await setDoc(doc(db, 'quiz_submissions', targetDocId), payload, { merge: true })
+            const submissionRef = doc(db, 'quiz_submissions', targetDocId)
+      const existingSubmission = await getDoc(submissionRef)
+
+      if (existingSubmission.exists()) {
+        const saved = existingSubmission.data()
+
+        const sameSubmission =
+          saved.userId === userId &&
+          saved.moduleId === moduleId &&
+          saved.score === numScore &&
+          saved.totalQuestions === numTotal &&
+          saved.percentage === percentage &&
+          (saved.classCode ?? null) === (payload.classCode ?? null)
+
+        if (sameSubmission) {
+          return {
+            success: true,
+            submissionId: targetDocId,
+            serverReceivedAt: saved.serverReceivedAt || null,
+            percentage,
+            attempt,
+          }
+        }
+
+        throw new Error('ID pengiriman sudah digunakan untuk data kuis yang berbeda.')
+      }
+
+      await setDoc(submissionRef, payload)
 
       // Simpan cadangan offline di perangkat setelah berhasil terkonfirmasi
       try {
@@ -911,3 +970,9 @@ export async function getTeacherClassData(classCode = DEFAULT_CLASS_CODE) {
     submissions,
   }
 }
+
+
+
+
+
+
