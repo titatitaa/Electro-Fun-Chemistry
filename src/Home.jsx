@@ -156,14 +156,29 @@ export default function Home({ user, onOpenTeacherDashboard }) {
         throw new Error(err.message || 'Hasil kuis gagal disimpan ke server. Periksa koneksi internet.')
       }
     }
-    if (user?.role !== 'guest') {
-      recordLearningActivity(user.id, {
+    const activeUserId = user?.id || user?.uid
+    if (user?.role !== 'guest' && !user?.isGuest && activeUserId) {
+      recordLearningActivity(activeUserId, {
         type: 'quiz',
         title: 'Menyelesaikan kuis',
         detail: `${result.moduleTitle}: ${result.score}/${result.total} jawaban benar.`,
       }, handleLearningActivity)
     }
-    return saveResult || { success: true, isGuest: true }
+    if (saveResult) {
+      return saveResult
+    }
+    if (user?.role === 'teacher') {
+      return {
+        success: false,
+        isTeacher: true,
+        reason: 'Mode pratinjau guru: hasil kuis tidak disimpan ke rekap nilai siswa.',
+      }
+    }
+    return {
+      success: false,
+      isGuest: true,
+      reason: 'Akun tamu tidak tersinkron ke cloud',
+    }
   }
 
   const handleOpenJournal = () => {
@@ -175,7 +190,7 @@ export default function Home({ user, onOpenTeacherDashboard }) {
   }
 
   const handleStartQuiz = (moduleId = null) => {
-    setQuizModuleId(moduleId)
+    setQuizModuleId(typeof moduleId === 'string' ? moduleId : null)
     setActiveModal('quiz-page')
   }
 
@@ -517,7 +532,7 @@ export default function Home({ user, onOpenTeacherDashboard }) {
         <RiwayatNilai
           user={user}
           onClose={closeModal}
-          onStartQuiz={handleStartQuiz}
+          onStartQuiz={() => handleStartQuiz()}
         />
       )}
 

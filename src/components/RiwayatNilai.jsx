@@ -143,7 +143,7 @@ export default function RiwayatNilai({ user, onClose, onStartQuiz }) {
               </p>
               <div className="quiz-actions" style={{ justifyContent: 'center' }}>
                 {onStartQuiz && (
-                  <button type="button" className="btn-primary" onClick={onStartQuiz}>
+                  <button type="button" className="btn-primary" onClick={() => onStartQuiz()}>
                     Mulai Kerjakan Kuis Sekarang
                   </button>
                 )}
@@ -300,7 +300,7 @@ export default function RiwayatNilai({ user, onClose, onStartQuiz }) {
 
               <div className="quiz-actions" style={{ justifyContent: 'center', marginTop: '2rem' }}>
                 {onStartQuiz && (
-                  <button type="button" className="btn-primary" onClick={onStartQuiz}>
+                  <button type="button" className="btn-primary" onClick={() => onStartQuiz()}>
                     Kerjakan Kuis Lainnya
                   </button>
                 )}

@@ -184,8 +184,7 @@ export async function registerUser({ name, username, email, className, school = 
 
 /**
  * Login Akun Siswa atau Guru
- * Mendukung login menggunakan ALAMAT EMAIL atau USERNAME.
- * Jika identifier bukan email, sistem mencari email terkait di Firestore sebelum memanggil Firebase Auth.
+ * Menggunakan alamat email terdaftar dan kata sandi melalui Firebase Authentication.
  */
 export async function loginUser({ identifier, password, remember = true }) {
   const cleanEmail = normalizeEmail(identifier)
@@ -198,6 +197,16 @@ export async function loginUser({ identifier, password, remember = true }) {
     throw new Error('Format email tidak valid. Masukkan alamat email yang benar (contoh: nama@email.com).')
   }
 
+  // 1. Set Persistence Firebase Auth sesuai pilihan remember sebelum login
+  try {
+    if (typeof setPersistence === 'function' && browserLocalPersistence && browserSessionPersistence) {
+      await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence)
+    }
+  } catch (persistErr) {
+    console.warn('Peringatan setPersistence:', persistErr)
+  }
+
+  // 2. Autentikasi resmi via Firebase Auth (satu kali pemanggilan)
   let credential
   try {
     credential = await signInWithEmailAndPassword(auth, cleanEmail, password)
@@ -218,70 +227,12 @@ export async function loginUser({ identifier, password, remember = true }) {
     throw new Error(err.message || 'Gagal masuk ke akun. Silakan coba lagi.')
   }
 
-  // 1. Resolusi identifier: Email langsung atau pencarian Username
-  let targetEmail = cleanId
-  if (!cleanId.includes('@')) {
-    const cleanUsername = normalizeUsername(cleanId)
-    if (!cleanUsername) {
-      throw new Error('Format username tidak valid.')
-    }
-
-    try {
-      const q = query(
-        collection(db, 'users'),
-        where('username', '==', cleanUsername),
-        limit(1)
-      )
-      const userSnap = await getDocs(q)
-      if (userSnap.empty) {
-        throw new Error(`Username "${cleanId}" tidak ditemukan. Silakan periksa kembali atau gunakan alamat email.`)
-      }
-      const foundData = userSnap.docs[0].data()
-      if (!foundData.email) {
-        throw new Error('Akun dengan username ini tidak memiliki alamat email yang valid.')
-      }
-      targetEmail = foundData.email
-    } catch (lookupErr) {
-      if (lookupErr.message && lookupErr.message.includes('Username')) {
-        throw lookupErr
-      }
-      console.warn('Gagal memeriksa username ke Firestore:', lookupErr)
-      throw new Error('Tidak dapat memverifikasi username ke server. Silakan login menggunakan alamat email.')
-    }
-  }
-
-  // 2. Set Persistence Firebase Auth sesuai pilihan remember
-  try {
-    if (typeof setPersistence === 'function' && browserLocalPersistence && browserSessionPersistence) {
-      await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence)
-    }
-  } catch (persistErr) {
-    console.warn('Peringatan setPersistence:', persistErr)
-  }
-
-  // 3. Autentikasi resmi via Firebase Auth
-  try {
-    credential = await signInWithEmailAndPassword(auth, targetEmail, password)
-  } catch (authErr) {
-    const code = authErr?.code || ''
-    if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') {
-      throw new Error('Email/username atau kata sandi yang Anda masukkan salah.')
-    } else if (code === 'auth/wrong-password') {
-      throw new Error('Kata sandi salah. Silakan coba lagi atau gunakan menu Lupa Kata Sandi.')
-    } else if (code === 'auth/too-many-requests') {
-      throw new Error('Akses diblokir sementara karena terlalu banyak percobaan gagal. Silakan tunggu beberapa saat.')
-    } else if (code === 'auth/invalid-email') {
-      throw new Error('Format alamat email tidak valid.')
-    }
-    throw new Error(authErr.message || 'Gagal masuk ke sistem. Silakan coba lagi.')
-  }
-
   const firebaseUser = credential.user
 
-  // 4. Ambil profil lengkap dari Firestore dan lakukan penegakan RBAC
+  // 3. Ambil profil lengkap dari Firestore dan lakukan penegakan RBAC
   let role = enforceUserRole(firebaseUser.email, 'student')
   let className = role === 'teacher' ? 'Guru Pengajar' : 'X'
-  let name = firebaseUser.displayName || targetEmail.split('@')[0]
+  let name = firebaseUser.displayName || cleanEmail.split('@')[0]
   let username = normalizeUsername(name)
   let classCode = role === 'teacher' ? DEFAULT_CLASS_CODE : DEFAULT_CLASS_CODE
   let school = ''
@@ -718,6 +669,15 @@ export async function leaveClass(userId) {
 // KUIS: PENYIMPANAN & PENGAMBILAN DATA HASIL BELAJAR SISWA
 // =============================================================================
 
+let lastSubmissionTimestampMs = 0
+
+function getMonotonicSubmissionTimestampMs() {
+  const now = Date.now()
+  const next = now > lastSubmissionTimestampMs ? now : lastSubmissionTimestampMs + 1
+  lastSubmissionTimestampMs = next
+  return next
+}
+
 /**
  * Menyimpan hasil kuis siswa ke Cloud Firestore secara terstruktur & IDEMPOTEN
  * - Hanya mengembalikan status berhasil SETELAH Firestore mengonfirmasi penyimpanan.
@@ -745,10 +705,14 @@ export async function submitQuizSubmission({
   const numScore = Number(score) || 0
   const numTotal = Number(totalQuestions) || 1
   const percentage = Math.round((numScore / numTotal) * 100)
-  const clientFinishedAt = new Date().toISOString()
+  const timestampMs = getMonotonicSubmissionTimestampMs()
+  const timestampIso = new Date(timestampMs).toISOString()
 
-  // ID Dokumen Deterministik: Mencegah duplikasi saat retry transmisi
-  const targetDocId = submissionId || `sub_${userId}_${moduleId}_${Date.now()}`
+  // ID Dokumen Deterministik: Mencegah duplikasi saat retry transmisi & tabrakan milidetik yang sama
+  const uniqueSuffix = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID().slice(0, 8)
+    : Math.random().toString(36).slice(2, 10)
+  const targetDocId = submissionId || `sub_${userId}_${moduleId}_${timestampMs}_${uniqueSuffix}`
 
   // Kontrak lengkap pengiriman hasil kuis ke server/cloud
   const payload = {
@@ -767,9 +731,9 @@ export async function submitQuizSubmission({
     correctCount: numScore,
     wrongCount: Math.max(0, numTotal - numScore),
     answers: answers || {},
-    clientFinishedAt,
+    clientFinishedAt: timestampIso,
     submittedAt: serverTimestamp(),
-    serverReceivedAt: new Date().toISOString(),
+    serverReceivedAt: timestampIso,
     status: 'received',
   }
 

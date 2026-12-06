@@ -298,11 +298,12 @@ async function runAuditTests() {
   testAssert(verifyRes.valid === true, 'verifyResetCode berhasil memverifikasi token reset')
 
   // ---------------------------------------------------------------------------
-  // 3. PENGUJIAN LOGIN MENGGUNAKAN USERNAME MAUPUN EMAIL
+  // 3. PENGUJIAN LOGIN MENGGUNAKAN EMAIL & PENCEGAHAN LOGIN GANDA
   // ---------------------------------------------------------------------------
-  console.log('\n--- 3. Audit Login Menggunakan Username dan Email ---')
+  console.log('\n--- 3. Audit Login Menggunakan Email (Single Auth Call) ---')
 
-  // Login dengan Email
+  // Login Siswa dengan Email
+  signInCalls = []
   const userByEmail = await loginUser({
     identifier: 'budi.santoso@sma.edu',
     password: 'password123',
@@ -310,35 +311,42 @@ async function runAuditTests() {
   })
   testAssert(userByEmail.email === 'budi.santoso@sma.edu', 'Login dengan format email berhasil')
   testAssert(userByEmail.role === 'student', 'Pengguna masuk dengan hak akses student')
+  testAssert(signInCalls.length === 1, `signInWithEmailAndPassword hanya dipanggil 1 kali (aktual: ${signInCalls.length})`)
 
-  // Login dengan Username ("budisantoso" tanpa @)
-  const userByUsername = await loginUser({
-    identifier: 'budisantoso',
+  // Login Guru dengan Email
+  signInCalls = []
+  const teacherByEmail = await loginUser({
+    identifier: 'guru.kimia@electrolab.id',
     password: 'password123',
     remember: false,
   })
-  testAssert(userByUsername.username === 'budisantoso', 'Login dengan username "budisantoso" berhasil')
-  testAssert(userByUsername.email === 'budi.santoso@sma.edu', 'Sistem berhasil me-resolve email akun dari username')
+  testAssert(teacherByEmail.role === 'teacher', 'Guru login via email berhasil mendapatkan role "teacher"')
+  testAssert(teacherByEmail.classCode === DEFAULT_CLASS_CODE, 'Guru otomatis terhubung ke kelas KIMIA-X1')
+  testAssert(signInCalls.length === 1, `Login guru juga hanya memanggil signInWithEmailAndPassword 1 kali (aktual: ${signInCalls.length})`)
 
-  // Login dengan Username Guru ("gurukimia")
-  const teacherByUsername = await loginUser({
-    identifier: 'gurukimia',
-    password: 'password123',
-  })
-  testAssert(teacherByUsername.role === 'teacher', 'Guru login via username berhasil mendapatkan role "teacher"')
-  testAssert(teacherByUsername.classCode === DEFAULT_CLASS_CODE, 'Guru otomatis terhubung ke kelas KIMIA-X1')
-
-  // Login dengan Username yang tidak terdaftar
-  let unknownUserHandled = false
+  // Identifier non-email ditolak sebelum memanggil Firebase Auth
+  let nonEmailRejected = false
   try {
     await loginUser({
-      identifier: 'usernametidakada',
+      identifier: 'budisantoso',
       password: 'password123',
     })
   } catch (err) {
-    if (err.message.includes('tidak ditemukan')) unknownUserHandled = true
+    if (err.message.includes('Format email tidak valid')) nonEmailRejected = true
   }
-  testAssert(unknownUserHandled, 'Login dengan username tidak terdaftar menghasilkan pesan ramah')
+  testAssert(nonEmailRejected, 'Login dengan identifier non-email ditolak dengan pesan format email tidak valid')
+
+  // Password salah ditangani dengan pesan ramah
+  let wrongPasswordHandled = false
+  try {
+    await loginUser({
+      identifier: 'budi.santoso@sma.edu',
+      password: 'wrongpass',
+    })
+  } catch (err) {
+    if (err.message.includes('salah')) wrongPasswordHandled = true
+  }
+  testAssert(wrongPasswordHandled, 'Login dengan password salah menghasilkan pesan ramah')
 
   // ---------------------------------------------------------------------------
   // 4. PENGUJIAN VALIDASI SESI BERPATOKAN KE FIREBASE AUTHENTICATION
@@ -348,7 +356,7 @@ async function runAuditTests() {
   // Ketika pengguna aktif di Firebase Auth
   const currentAuthUser = await getCurrentUser()
   testAssert(currentAuthUser !== null, 'getCurrentUser mengembalikan pengguna aktif dari Firebase')
-  testAssert(currentAuthUser.email === teacherByUsername.email, 'Sesi aktif terkonfirmasi dari Firebase currentUser')
+  testAssert(currentAuthUser.email === teacherByEmail.email, 'Sesi aktif terkonfirmasi dari Firebase currentUser')
 
   // Ketika pengguna logout
   await logoutUser()
@@ -481,7 +489,7 @@ async function runAuditTests() {
 
   // Login siswa lama
   const healedStudent = await loginUser({
-    identifier: 'siswalama',
+    identifier: 'siswalama@sma.edu',
     password: 'password123',
   })
   testAssert(
@@ -514,7 +522,7 @@ async function runAuditTests() {
 
   // 3. Akun Guru tidak berubah
   const teacherUser = await loginUser({
-    identifier: 'gurukimia',
+    identifier: 'guru.kimia@electrolab.id',
     password: 'password123',
   })
   testAssert(
@@ -524,7 +532,7 @@ async function runAuditTests() {
 
   // 4. Fitur Gabung Kelas & Keluar Kelas tetap berfungsi untuk siswa
   await loginUser({
-    identifier: 'siswalama',
+    identifier: 'siswalama@sma.edu',
     password: 'password123',
   })
 
