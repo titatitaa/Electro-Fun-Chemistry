@@ -142,7 +142,7 @@ export default function Home({ user, onOpenTeacherDashboard }) {
           userId: user.id || user.uid,
           userName: user.name || user.displayName || 'Siswa',
           userEmail: user.email || '',
-          classCode: user.classCode || DEFAULT_CLASS_CODE,
+          classCode: user.classCode !== undefined ? user.classCode : DEFAULT_CLASS_CODE,
           moduleId: result.moduleId,
           moduleTitle: result.moduleTitle,
           attemptType: result.attemptType || 'evaluation',

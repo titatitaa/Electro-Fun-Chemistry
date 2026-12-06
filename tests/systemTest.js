@@ -279,6 +279,15 @@ async function runAllTests() {
   assert(classData.students.length === 2, `Guru melihat tepat 2 siswa terdaftar (Budi & Siti), aktual: ${classData.students.length}`)
   assert(classData.submissions.length === 2, `Guru melihat 2 submisi kuis diterima server, aktual: ${classData.submissions.length}`)
 
+  // Guru KIMIA-X1 tidak boleh membaca kelas lain (misal KIMIA-X2)
+  let crossClassBlocked = false
+  try {
+    await getTeacherClassData('KIMIA-X2')
+  } catch (err) {
+    if (err.message.includes('Akses ditolak')) crossClassBlocked = true
+  }
+  assert(crossClassBlocked, 'Guru kelas KIMIA-X1 ditolak membaca data kelas lain (KIMIA-X2)')
+
   // Skenario 9 & 10: Guru melihat hasil kuis & detail jawaban
   const foundSubA = classData.submissions.find((s) => s.userId === studentA.id)
   assert(foundSubA !== undefined, 'Submisi siswa A ditemukan dalam rekap guru')

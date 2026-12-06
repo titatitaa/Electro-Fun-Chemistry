@@ -11,69 +11,147 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    function isTeacher() {
-      return isAuthenticated() &&
-        (request.auth.token.email in [
+    function isWhitelistedTeacherEmail(email) {
+      return email is string &&
+        email.lower() in [
           'guru.kimia@electrolab.id',
           'guru@electrofun.id',
           'guru.kimia@gmail.com'
-        ] || (
-          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher' &&
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.email in [
-            'guru.kimia@electrolab.id',
-            'guru@electrofun.id',
-            'guru.kimia@gmail.com'
-          ]
-        ));
+        ];
+    }
+
+    function hasCallerProfile() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function callerProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isTeacher() {
+      return isAuthenticated() &&
+        isWhitelistedTeacherEmail(request.auth.token.email) &&
+        hasCallerProfile() &&
+        callerProfile().data.role == 'teacher' &&
+        isWhitelistedTeacherEmail(callerProfile().data.email);
+    }
+
+    // Guru hanya berwenang membaca data untuk classCode yang tercatat di profilnya
+    function isTeacherForClass(targetClassCode) {
+      return isTeacher() &&
+        targetClassCode is string &&
+        targetClassCode != '' &&
+        'classCode' in callerProfile().data &&
+        callerProfile().data.classCode == targetClassCode;
+    }
+
+    // Validasi kelas siswa saat membuat atau memperbarui submisi kuis
+    function isStudentInClass(targetClassCode) {
+      return hasCallerProfile() &&
+        callerProfile().data.role == 'student' &&
+        callerProfile().data.get('classCode', null) == targetClassCode;
     }
 
     // Koleksi Pengguna (users)
     match /users/{userId} {
-      // Siswa bisa membaca profil sendiri; Guru bisa membaca siswa di kelasnya
-      allow read: if isOwner(userId) || isTeacher();
+      // Siswa hanya bisa membaca profil sendiri; Guru hanya bisa membaca pengguna di classCode kewenangannya
+      allow read: if isOwner(userId) || isTeacherForClass(resource.data.classCode);
 
-      // Registrasi awal: Role 'teacher' hanya diizinkan untuk email whitelist
-      allow create: if isAuthenticated() && isOwner(userId) &&
-        (request.resource.data.role == 'student' ||
-         (request.resource.data.role == 'teacher' &&
-          request.auth.token.email in ['guru.kimia@electrolab.id', 'guru@electrofun.id', 'guru.kimia@gmail.com']));
+      // Registrasi awal: Role 'teacher' hanya diizinkan untuk email whitelist; identitas harus cocok dengan Auth UID
+      allow create: if isOwner(userId) &&
+        request.resource.data.id == request.auth.uid &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.email is string &&
+        request.auth.token.email is string &&
+        request.resource.data.email.lower() == request.auth.token.email.lower() &&
+        (
+          (request.resource.data.role == 'student' &&
+            'classCode' in request.resource.data &&
+            (request.resource.data.classCode == null ||
+             request.resource.data.classCode == 'KIMIA-X1' ||
+             (request.resource.data.classCode is string &&
+              request.resource.data.classCode != '' &&
+              exists(/databases/$(database)/documents/classes/$(request.resource.data.classCode))))) ||
+          (request.resource.data.role == 'teacher' &&
+            isWhitelistedTeacherEmail(request.auth.token.email) &&
+            request.resource.data.classCode == 'KIMIA-X1')
+        );
 
-      // Pengguna tidak boleh mengubah role sendiri menjadi teacher
+      // Pengguna tidak boleh mengubah role, id, uid, atau email sendiri;
+      // Guru tidak boleh mengubah classCode kewenangannya sendiri (kecuali auto-heal awal dari null ke KIMIA-X1)
       allow update: if isOwner(userId) &&
-        request.resource.data.role == resource.data.role;
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.get('id', null) == resource.data.get('id', null) &&
+        request.resource.data.get('uid', null) == resource.data.get('uid', null) &&
+        request.resource.data.get('email', null) == resource.data.get('email', null) &&
+        (
+          (resource.data.role == 'student' &&
+            (request.resource.data.get('classCode', null) == null ||
+             request.resource.data.get('classCode', null) == 'KIMIA-X1' ||
+             (request.resource.data.get('classCode', null) is string &&
+              request.resource.data.get('classCode', null) != '' &&
+              exists(/databases/$(database)/documents/classes/$(request.resource.data.classCode))))) ||
+          (resource.data.role == 'teacher' &&
+            (request.resource.data.classCode == resource.data.get('classCode', null) ||
+             (resource.data.get('classCode', null) == null && request.resource.data.classCode == 'KIMIA-X1')))
+        );
 
       allow delete: if false;
     }
 
     // Koleksi Kelas (classes)
     match /classes/{classId} {
-      // Siswa bisa membaca info kelas untuk verifikasi kode bergabung
+      // Siswa/guru terautentikasi bisa membaca info kelas untuk verifikasi kode bergabung
       allow read: if isAuthenticated();
-      // Hanya guru yang dapat membuat atau mengubah kelas
-      allow write: if isTeacher();
+      // Hanya guru pengampu kelas tersebut yang dapat membuat atau mengubah data kelasnya
+      allow create, update: if isTeacherForClass(classId);
+      allow delete: if false;
     }
 
     // Koleksi Hasil Kuis Siswa (quiz_submissions)
     match /quiz_submissions/{submissionId} {
-      // Siswa hanya bisa membaca hasil kuis miliknya sendiri
-      // Guru dapat membaca hasil kuis untuk kelas kewenangannya
+      // Siswa hanya bisa membaca hasil kuis miliknya sendiri;
+      // Guru hanya bisa membaca hasil kuis untuk classCode kewenangannya
       allow read: if isAuthenticated() &&
-        (resource.data.userId == request.auth.uid || isTeacher());
+        (resource.data.userId == request.auth.uid || isTeacherForClass(resource.data.classCode));
 
-      // Siswa hanya bisa membuat submisi dengan data ID miliknya sendiri
+      // Siswa hanya bisa membuat submisi milik sendiri dengan classCode yang cocok dengan profilnya
       allow create: if isAuthenticated() &&
         request.resource.data.userId == request.auth.uid &&
+        'classCode' in request.resource.data &&
+        isStudentInClass(request.resource.data.classCode) &&
+        request.resource.data.moduleId is string &&
+        request.resource.data.moduleId != '' &&
+        request.resource.data.score is number &&
+        request.resource.data.totalQuestions is number &&
+        request.resource.data.totalQuestions > 0 &&
+        request.resource.data.score >= 0 &&
+        request.resource.data.score <= request.resource.data.totalQuestions &&
+        request.resource.data.percentage is number &&
+        request.resource.data.percentage >= 0 &&
+        request.resource.data.percentage <= 100 &&
+        request.resource.data.clientFinishedAt is string &&
         request.resource.data.status in ['received', 'pending'];
 
-      // Submisi baru dievaluasi via create. Retry idempoten diizinkan jika identitas & snapshot pengerjaan identik
+      // Retry idempoten hanya diizinkan jika identitas, classCode, skor, jawaban, dan snapshot pengerjaan tidak berubah
       allow update: if isAuthenticated() &&
         resource.data.userId == request.auth.uid &&
-        request.resource.data.userId == request.auth.uid &&
-        request.resource.data.clientFinishedAt == resource.data.clientFinishedAt;
+        request.resource.data.userId == resource.data.userId &&
+        'classCode' in request.resource.data &&
+        isStudentInClass(request.resource.data.classCode) &&
+        request.resource.data.get('classCode', null) == resource.data.get('classCode', null) &&
+        request.resource.data.score == resource.data.score &&
+        request.resource.data.totalQuestions == resource.data.totalQuestions &&
+        request.resource.data.percentage == resource.data.percentage &&
+        request.resource.data.get('correctCount', null) == resource.data.get('correctCount', null) &&
+        request.resource.data.get('wrongCount', null) == resource.data.get('wrongCount', null) &&
+        request.resource.data.get('answers', null) == resource.data.get('answers', null) &&
+        request.resource.data.moduleId == resource.data.moduleId &&
+        request.resource.data.clientFinishedAt == resource.data.clientFinishedAt &&
+        request.resource.data.status in ['received', 'pending'];
 
       allow delete: if false;
     }
   }
 }
-

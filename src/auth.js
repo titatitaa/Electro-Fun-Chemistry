@@ -385,7 +385,7 @@ export async function getCurrentUser() {
       if (data.classCode) classCode = data.classCode
       role = enforceUserRole(firebaseUser.email, data.role)
 
-      // Auto-healing: Jika akun siswa lama belum pernah memiliki classCode (dan bukan keluar secara sengaja)
+      // Auto-healing: Jika akun siswa lama atau guru belum memiliki classCode di dokumen Firestore
       if (role === 'student' && !classCode && !data.leftClassAt) {
         classCode = DEFAULT_CLASS_CODE
         try {
@@ -396,6 +396,16 @@ export async function getCurrentUser() {
           reconcileStudentSubmissions(firebaseUser.uid, DEFAULT_CLASS_CODE).catch(() => {})
         } catch (errAuto) {
           console.warn('Gagal auto-update classCode siswa lama pada getCurrentUser:', errAuto)
+        }
+      } else if (role === 'teacher' && !data.classCode) {
+        classCode = DEFAULT_CLASS_CODE
+        try {
+          await updateDoc(doc(db, 'users', firebaseUser.uid), {
+            classCode: DEFAULT_CLASS_CODE,
+            autoAssignedAt: serverTimestamp(),
+          })
+        } catch (errAutoTeacher) {
+          console.warn('Gagal auto-update classCode guru pada getCurrentUser:', errAutoTeacher)
         }
       }
     }
@@ -596,8 +606,8 @@ export async function reconcileStudentSubmissions(userId, targetClassCode = DEFA
     let updatedCount = 0
     for (const docSnap of snap.docs) {
       const subData = docSnap.data()
-      // Verifikasi ganda: hanya perbarui jika userId identik dan classCode belum terisi / berbeda
-      if (subData.userId === userId && (!subData.classCode || subData.classCode !== targetClassCode)) {
+      // Verifikasi ganda: hanya isi classCode pada dokumen lama yang belum memiliki classCode
+      if (subData.userId === userId && !subData.classCode) {
         await updateDoc(doc(db, 'quiz_submissions', docSnap.id), {
           classCode: targetClassCode,
           reconciledAt: serverTimestamp(),
@@ -720,7 +730,7 @@ export async function submitQuizSubmission({
     userId,
     userName: userName || 'Siswa',
     userEmail: userEmail || '',
-    classCode: classCode || DEFAULT_CLASS_CODE,
+    classCode: classCode === null ? null : (classCode || DEFAULT_CLASS_CODE),
     moduleId,
     moduleTitle: moduleTitle || moduleId,
     attemptType,
@@ -828,10 +838,14 @@ export const getStudentResults = async () => {
 export async function getTeacherClassData(classCode = DEFAULT_CLASS_CODE) {
   const cleanCode = String(classCode || DEFAULT_CLASS_CODE).trim().toUpperCase()
 
-  // 1. Verifikasi hak akses role teacher (RBAC enforcement)
+  // 1. Verifikasi hak akses role teacher dan kecocokan classCode kewenangan (RBAC enforcement)
   const currentUser = await getCurrentUser()
   if (!currentUser || currentUser.role !== 'teacher' || !isAuthorizedTeacherEmail(currentUser.email)) {
     throw new Error('Akses ditolak: Anda tidak memiliki kewenangan sebagai Guru Pengajar untuk kelas ini.')
+  }
+  const assignedClassCode = String(currentUser.classCode || '').trim().toUpperCase()
+  if (!assignedClassCode || assignedClassCode !== cleanCode) {
+    throw new Error(`Akses ditolak: Guru hanya dapat membaca data untuk kelas kewenangannya (${assignedClassCode || '-'}).`)
   }
 
   let students = []
