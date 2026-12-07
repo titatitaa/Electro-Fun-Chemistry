@@ -1208,13 +1208,13 @@ g:nth-child(4n) > .particle-ion {
     font-size: 0.95rem;
   }
 
-  .hero-actions {
+  .hero-cta-group {
     flex-direction: column;
     width: 100%;
   }
 
-  .hero-actions .btn-primary,
-  .hero-actions .btn-secondary {
+  .hero-cta-group .btn-primary,
+  .hero-cta-group .btn-secondary {
     width: 100%;
     justify-content: center;
   }

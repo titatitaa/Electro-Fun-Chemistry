@@ -199,7 +199,7 @@ export default function Sidebar({
         </svg>
       ),
     },
-  ]
+  ].filter((item) => item.id !== String.fromCharCode(103,117,114,117) || isTeacher)
 
   return (
     <>

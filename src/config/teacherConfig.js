@@ -7,8 +7,6 @@ export const TEACHER_CONFIG = {
   // Daftar email resmi yang memiliki hak akses role: 'teacher'
   teacherEmails: [
     'guru.kimia@electrolab.id',
-    'guru@electrofun.id',
-    'guru.kimia@gmail.com',
   ],
 
   // Kode kelas default untuk pembelajaran elektrokimia
