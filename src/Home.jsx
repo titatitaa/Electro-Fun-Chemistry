@@ -1,17 +1,37 @@
-import React, { useState, useEffect } from 'react'
+import React, { lazy, Suspense, useState, useEffect } from 'react'
 import Navbar from './components/Navbar.jsx'
 import Sidebar from './components/Sidebar.jsx'
 import HeroSection from './components/HeroSection.jsx'
 import TopicCards from './components/TopicCards.jsx'
-import ModuleLesson from './components/ModuleLesson.jsx'
-import Quiz from './components/Quiz.jsx'
-import ExpandedCourse from './components/ExpandedCourse.jsx'
-import VirtualLab from './components/VirtualLab.jsx'
-import LearningFeatureHub from './components/learning/LearningFeatureHub.jsx'
 import ToolsGrid from './components/ToolsGrid.jsx'
-import RiwayatNilai from './components/RiwayatNilai.jsx'
 import { recordLearningActivity } from './data/learningStore.js'
 import { saveQuizResult, DEFAULT_CLASS_CODE } from './auth.js'
+
+const ModuleLesson = lazy(() => import('./components/ModuleLesson.jsx'))
+const Quiz = lazy(() => import('./components/Quiz.jsx'))
+const ExpandedCourse = lazy(() => import('./components/ExpandedCourse.jsx'))
+const VirtualLab = lazy(() => import('./components/VirtualLab.jsx'))
+const LearningFeatureHub = lazy(() => import('./components/learning/LearningFeatureHub.jsx'))
+const RiwayatNilai = lazy(() => import('./components/RiwayatNilai.jsx'))
+
+function ModalSuspenseFallback({ label = 'Memuat...' }) {
+  return (
+    <div className="modal-backdrop" role="status" aria-live="polite">
+      <div
+        style={{
+          background: '#ffffff',
+          color: '#203864',
+          padding: '1.25rem 1.75rem',
+          borderRadius: '14px',
+          fontWeight: 700,
+          boxShadow: '0 10px 30px rgba(32, 56, 100, 0.18)',
+        }}
+      >
+        {label}
+      </div>
+    </div>
+  )
+}
 
 export default function Home({ user, onOpenTeacherDashboard }) {
   const progressKey = `electrofun_progress:${user?.id || 'anonymous'}`
@@ -399,7 +419,9 @@ export default function Home({ user, onOpenTeacherDashboard }) {
       {/* 3. Three Topic Module Cards */}
       <TopicCards onSelectModule={handleSelectModule} />
       <div className="container">
-        <ExpandedCourse userId={user?.id || user?.email || 'anonymous'} onActivity={handleLearningActivity} />
+        <Suspense fallback={<div style={{ padding: '1.5rem 0', textAlign: 'center', color: 'var(--color-text-muted)' }}>Memuat materi lanjutan...</div>}>
+          <ExpandedCourse userId={user?.id || user?.email || 'anonymous'} onActivity={handleLearningActivity} />
+        </Suspense>
       </div>
 
       {/* Educational Concept Guide & Misconception Matrix */}
@@ -497,43 +519,55 @@ export default function Home({ user, onOpenTeacherDashboard }) {
       </section>
 
       {activeModal?.startsWith('module-page:') && (
-        <ModuleLesson
-          moduleId={activeModal.split(':')[1]}
-          completedModules={completedModules}
-          onClose={closeModal}
-          onComplete={handleToggleModuleProgress}
-          onSelectModule={handleSelectModule}
-          onStartQuiz={handleStartQuiz}
-          onOpenVirtualLab={handleOpenLab}
-        />
+        <Suspense fallback={<ModalSuspenseFallback label="Memuat modul pembelajaran..." />}>
+          <ModuleLesson
+            moduleId={activeModal.split(':')[1]}
+            completedModules={completedModules}
+            onClose={closeModal}
+            onComplete={handleToggleModuleProgress}
+            onSelectModule={handleSelectModule}
+            onStartQuiz={handleStartQuiz}
+            onOpenVirtualLab={handleOpenLab}
+          />
+        </Suspense>
       )}
       {activeModal === 'quiz-page' && (
-        <Quiz
-          key={`${user?.id || user?.uid || 'guest'}_${quizModuleId || 'module-picker'}`}
-          moduleId={quizModuleId}
-          user={user}
-          userId={user?.id || user?.uid}
-          onSelectModule={setQuizModuleId}
-          onClose={closeModal}
-          onComplete={handleQuizComplete}
-        />
+        <Suspense fallback={<ModalSuspenseFallback label="Memuat kuis evaluasi..." />}>
+          <Quiz
+            key={`${user?.id || user?.uid || 'guest'}_${quizModuleId || 'module-picker'}`}
+            moduleId={quizModuleId}
+            user={user}
+            userId={user?.id || user?.uid}
+            onSelectModule={setQuizModuleId}
+            onClose={closeModal}
+            onComplete={handleQuizComplete}
+          />
+        </Suspense>
       )}
-      {activeModal === 'virtual-lab' && <VirtualLab user={user} onClose={closeModal} onOpenJournal={handleOpenJournal} />}
+      {activeModal === 'virtual-lab' && (
+        <Suspense fallback={<ModalSuspenseFallback label="Memuat Virtual Lab..." />}>
+          <VirtualLab user={user} onClose={closeModal} onOpenJournal={handleOpenJournal} />
+        </Suspense>
+      )}
       {(activeModal === 'learning-tools' || activeModal?.startsWith('learning-tools:')) && (
-        <LearningFeatureHub
-          user={user}
-          onClose={closeModal}
-          onActivity={handleLearningActivity}
-          initialFeature={activeModal.includes(':') ? activeModal.split(':')[1] : ''}
-          activityVersion={learningActivityVersion}
-        />
+        <Suspense fallback={<ModalSuspenseFallback label="Memuat pusat fitur belajar..." />}>
+          <LearningFeatureHub
+            user={user}
+            onClose={closeModal}
+            onActivity={handleLearningActivity}
+            initialFeature={activeModal.includes(':') ? activeModal.split(':')[1] : ''}
+            activityVersion={learningActivityVersion}
+          />
+        </Suspense>
       )}
       {activeModal === 'riwayat-nilai' && (
-        <RiwayatNilai
-          user={user}
-          onClose={closeModal}
-          onStartQuiz={() => handleStartQuiz()}
-        />
+        <Suspense fallback={<ModalSuspenseFallback label="Memuat riwayat nilai..." />}>
+          <RiwayatNilai
+            user={user}
+            onClose={closeModal}
+            onStartQuiz={() => handleStartQuiz()}
+          />
+        </Suspense>
       )}
 
       {/* Legacy quick preview */}
@@ -727,15 +761,17 @@ export default function Home({ user, onOpenTeacherDashboard }) {
 
             {/* Content for Kuis */}
             {activeModal === 'kuis' && (
-              <Quiz
-                key={`${user?.id || user?.uid || 'guest'}_${quizModuleId || 'module-picker'}`}
-                moduleId={quizModuleId}
-                user={user}
-                userId={user?.id || user?.uid}
-                onSelectModule={setQuizModuleId}
-                onClose={closeModal}
-                onComplete={handleQuizComplete}
-              />
+              <Suspense fallback={<div style={{ padding: '2rem', textAlign: 'center', fontWeight: 700 }}>Memuat kuis...</div>}>
+                <Quiz
+                  key={`${user?.id || user?.uid || 'guest'}_${quizModuleId || 'module-picker'}`}
+                  moduleId={quizModuleId}
+                  user={user}
+                  userId={user?.id || user?.uid}
+                  onSelectModule={setQuizModuleId}
+                  onClose={closeModal}
+                  onComplete={handleQuizComplete}
+                />
+              </Suspense>
             )}
           </div>
         </div>

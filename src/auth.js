@@ -186,6 +186,98 @@ export async function registerUser({ name, username, email, className, school = 
  * Login Akun Siswa atau Guru
  * Menggunakan alamat email terdaftar dan kata sandi melalui Firebase Authentication.
  */
+/**
+ * Helper bersama untuk membaca, menormalkan RBAC, dan menyinkronkan profil pengguna di Firestore.
+ * Khusus email guru ter-whitelist: otomatis menyinkronkan dokumen users/{uid} (setDoc merge)
+ * agar field id, uid, email, role: 'teacher', dan classCode: 'KIMIA-X1' selalu konsisten.
+ */
+async function resolveAndSyncUserProfile(firebaseUser, { isLogin = false } = {}) {
+  const cleanEmail = normalizeEmail(firebaseUser.email)
+  let role = enforceUserRole(cleanEmail, 'student')
+  let className = role === 'teacher' ? 'Guru Pengajar' : 'X'
+  let name = firebaseUser.displayName || (cleanEmail ? cleanEmail.split('@')[0] : 'Pengguna')
+  let username = normalizeUsername(name)
+  let classCode = role === 'teacher' ? DEFAULT_CLASS_CODE : (isLogin ? DEFAULT_CLASS_CODE : null)
+  let school = ''
+
+  try {
+    const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid))
+    const exists = userDoc.exists()
+    const data = exists ? userDoc.data() : null
+
+    if (data) {
+      if (data.name) name = data.name
+      if (data.username) username = data.username
+      if (data.className) className = data.className
+      if (data.school) school = data.school
+      if (data.classCode) {
+        classCode = data.classCode
+      } else if (role === 'student' && !data.leftClassAt) {
+        classCode = DEFAULT_CLASS_CODE
+      }
+      role = enforceUserRole(cleanEmail, data.role)
+    }
+
+    if (role === 'teacher') {
+      className = data?.className || 'Guru Pengajar'
+      classCode = (data?.role === 'teacher' && data?.classCode) ? data.classCode : DEFAULT_CLASS_CODE
+
+      const needsTeacherSync =
+        isLogin ||
+        !exists ||
+        data?.role !== 'teacher' ||
+        data?.classCode !== classCode ||
+        data?.id !== firebaseUser.uid ||
+        data?.uid !== firebaseUser.uid ||
+        normalizeEmail(data?.email) !== cleanEmail
+
+      if (needsTeacherSync) {
+        const teacherSyncPayload = {
+          id: firebaseUser.uid,
+          uid: firebaseUser.uid,
+          email: firebaseUser.email || cleanEmail,
+          name,
+          username,
+          className,
+          role: 'teacher',
+          classCode,
+          ...(exists ? {} : { createdAt: serverTimestamp() }),
+          ...(isLogin ? { lastLoginAt: serverTimestamp() } : { autoSyncedAt: serverTimestamp() }),
+        }
+        await setDoc(doc(db, 'users', firebaseUser.uid), teacherSyncPayload, { merge: true })
+      }
+    } else if (exists) {
+      const missingClass = !data.classCode && !data.leftClassAt
+      if (missingClass) {
+        classCode = DEFAULT_CLASS_CODE
+        reconcileStudentSubmissions(firebaseUser.uid, DEFAULT_CLASS_CODE).catch(() => {})
+      }
+      if (isLogin || missingClass) {
+        await updateDoc(doc(db, 'users', firebaseUser.uid), {
+          role,
+          classCode,
+          ...(isLogin ? { lastLoginAt: serverTimestamp() } : { autoAssignedAt: serverTimestamp() }),
+        })
+      }
+    }
+  } catch (err) {
+    console.warn('Gagal menyinkronkan profil Firestore:', err)
+  }
+
+  return {
+    id: firebaseUser.uid,
+    uid: firebaseUser.uid,
+    name,
+    username,
+    email: firebaseUser.email,
+    className,
+    school,
+    role,
+    classCode,
+    isGuest: false,
+  }
+}
+
 export async function loginUser({ identifier, password, remember = true }) {
   const cleanEmail = normalizeEmail(identifier)
   if (!cleanEmail || !password) {
@@ -229,62 +321,8 @@ export async function loginUser({ identifier, password, remember = true }) {
 
   const firebaseUser = credential.user
 
-  // 3. Ambil profil lengkap dari Firestore dan lakukan penegakan RBAC
-  let role = enforceUserRole(firebaseUser.email, 'student')
-  let className = role === 'teacher' ? 'Guru Pengajar' : 'X'
-  let name = firebaseUser.displayName || cleanEmail.split('@')[0]
-  let username = normalizeUsername(name)
-  let classCode = role === 'teacher' ? DEFAULT_CLASS_CODE : DEFAULT_CLASS_CODE
-  let school = ''
-
-  try {
-    const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid))
-    if (userDoc.exists()) {
-      const data = userDoc.data()
-      if (data.name) name = data.name
-      if (data.username) username = data.username
-      if (data.className) className = data.className
-      if (data.school) school = data.school
-      // Pertahankan kode kelas yang sudah ada, berikan fallback default jika sebelumnya null
-      if (data.classCode) {
-        classCode = data.classCode
-      } else if (role === 'student') {
-        classCode = DEFAULT_CLASS_CODE
-      }
-
-      // Perlindungan server-side role: verifikasi ulang role terhadap whitelist resmi
-      role = enforceUserRole(firebaseUser.email, data.role)
-      if (role === 'teacher') {
-        classCode = classCode || DEFAULT_CLASS_CODE
-      } else if (role === 'student' && !classCode && !data.leftClassAt) {
-        // Auto-healing akun siswa lama yang belum pernah terhubung ke kelas
-        classCode = DEFAULT_CLASS_CODE
-        // Picu rekonsiliasi riwayat kuis lama siswa ini yang belum ber-classCode
-        reconcileStudentSubmissions(firebaseUser.uid, DEFAULT_CLASS_CODE).catch(() => {})
-      }
-
-      await updateDoc(doc(db, 'users', firebaseUser.uid), {
-        lastLoginAt: serverTimestamp(),
-        role,
-        classCode,
-      })
-    }
-  } catch (err) {
-    console.warn('Gagal membaca profil Firestore saat login:', err)
-  }
-
-  const activeUser = {
-    id: firebaseUser.uid,
-    uid: firebaseUser.uid,
-    name,
-    username,
-    email: firebaseUser.email,
-    className,
-    school,
-    role,
-    classCode,
-    isGuest: false,
-  }
+  // 3. Ambil profil lengkap dari Firestore dan lakukan penegakan & sinkronisasi RBAC
+  const activeUser = await resolveAndSyncUserProfile(firebaseUser, { isLogin: true })
 
   const targetStorage = remember ? localStorage : sessionStorage
   localStorage.removeItem(LOCAL_SESSION_KEY)
@@ -366,64 +404,8 @@ export async function getCurrentUser() {
     return null
   }
 
-  // 3. User aktif terverifikasi di Firebase Auth. Ambil data profil dari Firestore
-  let role = enforceUserRole(firebaseUser.email, 'student')
-  let className = role === 'teacher' ? 'Guru Pengajar' : 'X'
-  let name = firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Pengguna'
-  let username = normalizeUsername(name)
-  let classCode = role === 'teacher' ? DEFAULT_CLASS_CODE : null
-  let school = ''
-
-  try {
-    const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid))
-    if (userDoc.exists()) {
-      const data = userDoc.data()
-      if (data.name) name = data.name
-      if (data.username) username = data.username
-      if (data.className) className = data.className
-      if (data.school) school = data.school
-      if (data.classCode) classCode = data.classCode
-      role = enforceUserRole(firebaseUser.email, data.role)
-
-      // Auto-healing: Jika akun siswa lama atau guru belum memiliki classCode di dokumen Firestore
-      if (role === 'student' && !classCode && !data.leftClassAt) {
-        classCode = DEFAULT_CLASS_CODE
-        try {
-          await updateDoc(doc(db, 'users', firebaseUser.uid), {
-            classCode: DEFAULT_CLASS_CODE,
-            autoAssignedAt: serverTimestamp(),
-          })
-          reconcileStudentSubmissions(firebaseUser.uid, DEFAULT_CLASS_CODE).catch(() => {})
-        } catch (errAuto) {
-          console.warn('Gagal auto-update classCode siswa lama pada getCurrentUser:', errAuto)
-        }
-      } else if (role === 'teacher' && !data.classCode) {
-        classCode = DEFAULT_CLASS_CODE
-        try {
-          await updateDoc(doc(db, 'users', firebaseUser.uid), {
-            classCode: DEFAULT_CLASS_CODE,
-            autoAssignedAt: serverTimestamp(),
-          })
-        } catch (errAutoTeacher) {
-          console.warn('Gagal auto-update classCode guru pada getCurrentUser:', errAutoTeacher)
-        }
-      }
-    }
-  } catch (err) {
-    console.warn('Gagal membaca profil Firestore saat getCurrentUser:', err)
-  }
-
-  const verifiedUser = {
-    id: firebaseUser.uid,
-    name,
-    username,
-    email: firebaseUser.email,
-    className,
-    school,
-    role,
-    classCode,
-    isGuest: false,
-  }
+  // 3. User aktif terverifikasi di Firebase Auth. Ambil & sinkronkan data profil dari Firestore
+  const verifiedUser = await resolveAndSyncUserProfile(firebaseUser)
 
   // Sinkronkan cache lokal dengan data resmi dari Firebase
   const targetStorage = localStorage.getItem(LOCAL_SESSION_KEY) ? localStorage : sessionStorage
@@ -442,43 +424,7 @@ export async function getCurrentUser() {
 export function subscribeToAuth(callback) {
   return onAuthStateChanged(auth, async (firebaseUser) => {
     if (firebaseUser) {
-      let role = enforceUserRole(firebaseUser.email, 'student')
-      let className = role === 'teacher' ? 'Guru Pengajar' : 'X'
-      let name = firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Pengguna'
-      let username = normalizeUsername(name)
-      let classCode = DEFAULT_CLASS_CODE
-      let school = ''
-
-      try {
-        const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid))
-        if (userDoc.exists()) {
-          const data = userDoc.data()
-          if (data.name) name = data.name
-          if (data.username) username = data.username
-          if (data.className) className = data.className
-          if (data.school) school = data.school
-          if (data.classCode) {
-            classCode = data.classCode
-          } else if (role === 'student') {
-            classCode = DEFAULT_CLASS_CODE
-          }
-        }
-      } catch (err) {
-        console.warn('Gagal membaca doc auth listener:', err)
-      }
-
-      const user = {
-        id: firebaseUser.uid,
-        uid: firebaseUser.uid,
-        name,
-        username,
-        email: firebaseUser.email,
-        className,
-        school,
-        role,
-        classCode,
-        isGuest: false,
-      }
+      const user = await resolveAndSyncUserProfile(firebaseUser)
       callback(user)
     } else {
       // Tidak ada user di Firebase Auth: periksa apakah mode tamu sedang aktif

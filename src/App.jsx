@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import AuthPage from './components/AuthPage.jsx'
 import Home from './Home.jsx'
-import TeacherDashboard from './components/TeacherDashboard.jsx'
-import JoinClassModal from './components/JoinClassModal.jsx'
 import { getCurrentUser, logoutUser, subscribeToAuth } from './auth.js'
+
+const TeacherDashboard = lazy(() => import('./components/TeacherDashboard.jsx'))
+const JoinClassModal = lazy(() => import('./components/JoinClassModal.jsx'))
 
 function App() {
   const [session, setSession] = useState({ user: null, error: '', loading: true })
@@ -236,20 +237,32 @@ function App() {
 
       {/* Halaman / Modal Khusus Panel Guru (Role-Protected) */}
       {showTeacherDashboard && isTeacher && (
-        <TeacherDashboard
-          user={session.user}
-          onClose={() => setShowTeacherDashboard(false)}
-          onLogout={handleLogout}
-        />
+        <Suspense
+          fallback={
+            <div className="modal-backdrop" role="status">
+              <div style={{ background: '#fff', padding: '1.5rem 2rem', borderRadius: '12px', fontWeight: 700, color: '#203864' }}>
+                Memuat Panel Guru...
+              </div>
+            </div>
+          }
+        >
+          <TeacherDashboard
+            user={session.user}
+            onClose={() => setShowTeacherDashboard(false)}
+            onLogout={handleLogout}
+          />
+        </Suspense>
       )}
 
       {/* Modal Gabung Kelas untuk Siswa */}
       {showJoinClassModal && (
-        <JoinClassModal
-          user={session.user}
-          onClose={() => setShowJoinClassModal(false)}
-          onClassUpdated={handleClassUpdated}
-        />
+        <Suspense fallback={null}>
+          <JoinClassModal
+            user={session.user}
+            onClose={() => setShowJoinClassModal(false)}
+            onClassUpdated={handleClassUpdated}
+          />
+        </Suspense>
       )}
     </div>
   )

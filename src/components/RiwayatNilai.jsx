@@ -1,20 +1,29 @@
 import React, { useEffect, useState } from 'react'
-import { auth, db, collection, query, where, getDocs, orderBy } from '../firebase.js'
+import { auth, db, collection, query, where, getDocs } from '../firebase.js'
 import './Quiz.css'
+
+function toDateObj(raw) {
+  if (!raw) return null
+  if (typeof raw === 'object' && typeof raw.toDate === 'function') {
+    return raw.toDate()
+  }
+  if (typeof raw === 'object' && typeof raw.seconds === 'number') {
+    return new Date(raw.seconds * 1000)
+  }
+  const d = new Date(raw)
+  return isNaN(d.getTime()) ? null : d
+}
+
+function toMillis(raw) {
+  const d = toDateObj(raw)
+  return d ? d.getTime() : 0
+}
 
 function formatTanggal(raw) {
   if (!raw) return '-'
   try {
-    let date
-    if (typeof raw === 'object' && raw?.toDate) {
-      date = raw.toDate()
-    } else if (typeof raw === 'object' && raw?.seconds) {
-      date = new Date(raw.seconds * 1000)
-    } else {
-      date = new Date(raw)
-    }
-
-    if (isNaN(date.getTime())) return String(raw)
+    const date = toDateObj(raw)
+    if (!date) return String(raw)
 
     return new Intl.DateTimeFormat('id-ID', {
       day: 'numeric',
@@ -40,9 +49,10 @@ export default function RiwayatNilai({ user, onClose, onStartQuiz }) {
       setLoading(true)
       setError('')
       try {
+        const isGuest = user?.isGuest || user?.role === 'guest'
         const currentUid = auth.currentUser?.uid || user?.uid || user?.id
 
-        if (!currentUid) {
+        if (isGuest || !currentUid) {
           if (isMounted) {
             setSubmissions([])
             setLoading(false)
@@ -50,11 +60,11 @@ export default function RiwayatNilai({ user, onClose, onStartQuiz }) {
           return
         }
 
-        // Data diambil dari Firestore collection 'quiz_submissions', filter 'userId == auth.currentUser.uid', urutkan dari yang terbaru
+        // Data diambil dari Firestore collection 'quiz_submissions', filter 'userId == uid'
+        // Tanpa orderBy agar tidak memerlukan Composite Index; pengurutan dilakukan di client.
         const q = query(
           collection(db, 'quiz_submissions'),
-          where('userId', '==', auth.currentUser?.uid || currentUid),
-          orderBy('serverReceivedAt', 'desc')
+          where('userId', '==', auth.currentUser?.uid || currentUid)
         )
 
         const snapshot = await getDocs(q)
@@ -65,8 +75,8 @@ export default function RiwayatNilai({ user, onClose, onStartQuiz }) {
 
         // Pastikan terurut dari yang paling baru
         list.sort((a, b) => {
-          const timeA = new Date(a.serverReceivedAt || a.submittedAt || a.clientFinishedAt || 0).getTime()
-          const timeB = new Date(b.serverReceivedAt || b.submittedAt || b.clientFinishedAt || 0).getTime()
+          const timeA = toMillis(a.serverReceivedAt || a.submittedAt || a.clientFinishedAt)
+          const timeB = toMillis(b.serverReceivedAt || b.submittedAt || b.clientFinishedAt)
           return timeB - timeA
         })
 
@@ -154,21 +164,10 @@ export default function RiwayatNilai({ user, onClose, onStartQuiz }) {
           {!loading && !error && submissions.length > 0 && (
             <>
               {/* Ringkasan Skor Terkini */}
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                  gap: '1rem',
-                  marginBottom: '1.5rem',
-                }}
-              >
+              <div className="riwayat-summary-grid">
                 <div
-                  className="quiz-question-card"
-                  style={{
-                    padding: '1.2rem',
-                    marginBottom: 0,
-                    borderLeft: '4px solid var(--color-teal)',
-                  }}
+                  className="quiz-question-card riwayat-summary-card"
+                  style={{ borderLeft: '4px solid var(--color-teal)' }}
                 >
                   <span style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', fontWeight: 700 }}>
                     Total Percobaan Kuis
@@ -179,24 +178,28 @@ export default function RiwayatNilai({ user, onClose, onStartQuiz }) {
                 </div>
 
                 <div
-                  className="quiz-question-card"
-                  style={{
-                    padding: '1.2rem',
-                    marginBottom: 0,
-                    borderLeft: '4px solid var(--color-orange, #F4A340)',
-                  }}
+                  className="quiz-question-card riwayat-summary-card"
+                  style={{ borderLeft: '4px solid var(--color-orange, #F4A340)' }}
                 >
                   <span style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', fontWeight: 700 }}>
                     Pengerjaan Terbaru
                   </span>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--color-navy)', marginTop: '0.4rem' }}>
+                  <div
+                    style={{
+                      fontSize: '1.1rem',
+                      fontWeight: 800,
+                      color: 'var(--color-navy)',
+                      marginTop: '0.4rem',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
                     {submissions[0]?.moduleTitle || submissions[0]?.moduleId || 'Kuis'}
                   </div>
                 </div>
               </div>
 
-              {/* Tabel Riwayat Nilai */}
-              <div className="quiz-question-card" style={{ padding: '0', overflow: 'hidden' }}>
+              {/* Tabel Riwayat Nilai (Desktop > 640px) */}
+              <div className="quiz-question-card riwayat-desktop-card" style={{ padding: '0', overflow: 'hidden' }}>
                 <div style={{ overflowX: 'auto' }}>
                   <table
                     style={{
@@ -269,17 +272,7 @@ export default function RiwayatNilai({ user, onClose, onStartQuiz }) {
                             </td>
                             <td style={{ padding: '1rem 1.25rem', textAlign: 'center' }}>
                               <span
-                                style={{
-                                  display: 'inline-block',
-                                  padding: '0.3rem 0.75rem',
-                                  borderRadius: 'var(--radius-full, 999px)',
-                                  background: isHigh
-                                    ? 'var(--color-green-feedback, #dcfce7)'
-                                    : 'var(--color-coral-light, #fee2e2)',
-                                  color: isHigh ? '#14532d' : '#991b1b',
-                                  fontWeight: 800,
-                                  fontSize: '0.88rem',
-                                }}
+                                className={`riwayat-score-pill ${isHigh ? 'is-high' : 'is-low'}`}
                               >
                                 {skor}
                               </span>
@@ -296,6 +289,39 @@ export default function RiwayatNilai({ user, onClose, onStartQuiz }) {
                     </tbody>
                   </table>
                 </div>
+              </div>
+
+              {/* Card List Riwayat Nilai (Mobile <= 640px) */}
+              <div className="riwayat-mobile-list" aria-label="Daftar riwayat nilai kuis">
+                {submissions.map((sub, idx) => {
+                  const totalSoal = sub.totalQuestions || sub.total || 10
+                  const skor = sub.score ?? 0
+                  const isHigh = skor >= totalSoal * 0.75
+
+                  return (
+                    <article key={sub.id || idx} className="quiz-question-card riwayat-mobile-card">
+                      <div className="riwayat-mobile-card-top">
+                        <div className="riwayat-mobile-title-wrap">
+                          <span className="riwayat-mobile-index">#{idx + 1}</span>
+                          <h3 className="riwayat-mobile-title">
+                            {sub.moduleTitle || sub.moduleId || 'Kuis Kimia'}
+                          </h3>
+                          {sub.questionVersion && (
+                            <span className="riwayat-mobile-version">{sub.questionVersion}</span>
+                          )}
+                        </div>
+                        <span className={`riwayat-score-pill ${isHigh ? 'is-high' : 'is-low'}`}>
+                          {skor}/{totalSoal}
+                        </span>
+                      </div>
+
+                      <div className="riwayat-mobile-meta">
+                        <span>Total Soal: <strong>{totalSoal}</strong></span>
+                        <span>{formatTanggal(sub.serverReceivedAt || sub.clientFinishedAt || sub.submittedAt)}</span>
+                      </div>
+                    </article>
+                  )
+                })}
               </div>
 
               <div className="quiz-actions" style={{ justifyContent: 'center', marginTop: '2rem' }}>

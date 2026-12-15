@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   calculateLabResult,
   concentrationChoices,
@@ -10,7 +10,7 @@ import {
   voltageChoices,
 } from '../data/labModel.js'
 import { getUserLabLogKey, getUserLabNotesKey } from '../data/learningStore.js'
-import DualSolutionCompare from './DualSolutionCompare.jsx'
+const DualSolutionCompare = lazy(() => import('./DualSolutionCompare.jsx'))
 import './VirtualLab.css'
 
 const categoryLabels = { kuat: 'Elektrolit kuat', lemah: 'Elektrolit lemah', none: 'Nonelektrolit', air: 'Sampel air' }
@@ -686,7 +686,9 @@ export default function VirtualLab({ onClose, onOpenJournal, user }) {
         )}
 
         {activeTab === 'dual-compare' && (
-          <DualSolutionCompare user={user} onOpenJournal={onOpenJournal} />
+          <Suspense fallback={<div style={{ padding: '2rem', textAlign: 'center', fontWeight: 700, color: 'var(--color-navy)' }}>Memuat mode perbandingan larutan...</div>}>
+            <DualSolutionCompare user={user} onOpenJournal={onOpenJournal} />
+          </Suspense>
         )}
         {activeTab === 'compare' && (
           <LabComparison settings={{ concentration: actualConcentration, volume, temperature, voltage, distance, dissolved: true }} />

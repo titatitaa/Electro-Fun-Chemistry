@@ -77,23 +77,37 @@ service cloud.firestore {
         );
 
       // Pengguna tidak boleh mengubah role, id, uid, atau email sendiri;
-      // Guru tidak boleh mengubah classCode kewenangannya sendiri (kecuali auto-heal awal dari null ke KIMIA-X1)
-      allow update: if isOwner(userId) &&
-        request.resource.data.role == resource.data.role &&
-        request.resource.data.get('id', null) == resource.data.get('id', null) &&
-        request.resource.data.get('uid', null) == resource.data.get('uid', null) &&
-        request.resource.data.get('email', null) == resource.data.get('email', null) &&
+      // Guru tidak boleh mengubah classCode kewenangannya sendiri (kecuali auto-heal awal dari null ke KIMIA-X1);
+      // Pengecualian aman: email guru ter-whitelist boleh menyinkronkan/mempromosikan profilnya sendiri menjadi teacher di KIMIA-X1.
+      allow update: if isOwner(userId) && (
         (
-          (resource.data.role == 'student' &&
-            (request.resource.data.get('classCode', null) == null ||
-             request.resource.data.get('classCode', null) == 'KIMIA-X1' ||
-             (request.resource.data.get('classCode', null) is string &&
-              request.resource.data.get('classCode', null) != '' &&
-              exists(/databases/$(database)/documents/classes/$(request.resource.data.classCode))))) ||
-          (resource.data.role == 'teacher' &&
-            (request.resource.data.classCode == resource.data.get('classCode', null) ||
-             (resource.data.get('classCode', null) == null && request.resource.data.classCode == 'KIMIA-X1')))
-        );
+          request.resource.data.role == resource.data.role &&
+          request.resource.data.get('id', null) == resource.data.get('id', null) &&
+          request.resource.data.get('uid', null) == resource.data.get('uid', null) &&
+          request.resource.data.get('email', null) == resource.data.get('email', null) &&
+          (
+            (resource.data.role == 'student' &&
+              (request.resource.data.get('classCode', null) == null ||
+               request.resource.data.get('classCode', null) == 'KIMIA-X1' ||
+               (request.resource.data.get('classCode', null) is string &&
+                request.resource.data.get('classCode', null) != '' &&
+                exists(/databases/$(database)/documents/classes/$(request.resource.data.classCode))))) ||
+            (resource.data.role == 'teacher' &&
+              (request.resource.data.classCode == resource.data.get('classCode', null) ||
+               (resource.data.get('classCode', null) == null && request.resource.data.classCode == 'KIMIA-X1')))
+          )
+        ) ||
+        (
+          isWhitelistedTeacherEmail(request.auth.token.email) &&
+          request.resource.data.id == request.auth.uid &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.email is string &&
+          request.auth.token.email is string &&
+          request.resource.data.email.lower() == request.auth.token.email.lower() &&
+          request.resource.data.role == 'teacher' &&
+          request.resource.data.classCode == 'KIMIA-X1'
+        )
+      );
 
       allow delete: if false;
     }
