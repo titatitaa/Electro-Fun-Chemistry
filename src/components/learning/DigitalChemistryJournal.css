@@ -1,6 +1,9 @@
 .digital-journal {
   display: grid;
   gap: 1rem;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   color: #293d33;
 }
 
@@ -8,6 +11,9 @@
 .digital-journal-list,
 .digital-journal-editor,
 .digital-journal-empty {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: clamp(1rem, 3vw, 1.4rem);
   border: 1px solid rgba(32, 59, 104, .1);
   border-radius: 17px;
@@ -17,10 +23,16 @@
 
 .digital-journal-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
   background: linear-gradient(110deg, #eff9f3, #fff8ec);
+}
+
+.digital-journal-heading > div {
+  min-width: 0;
+  flex: 1 1 260px;
 }
 
 .digital-journal-kicker {
@@ -188,6 +200,9 @@
 
 .digital-journal-sections textarea {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   min-height: 74px;
   resize: vertical;
   padding: .65rem;
@@ -282,24 +297,50 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  min-height: 260px;
+  gap: .45rem;
+  min-height: 290px;
+  padding: 2rem 1.5rem;
   text-align: center;
+  background: linear-gradient(160deg, #fbfdfb, #f6f9f7);
 }
 
-.digital-journal-empty > span {
-  color: #b7c8b9;
-  font-size: 2rem;
+.digital-journal-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: #e5f4ec;
+  color: #237b55;
+  font-size: 1.6rem;
 }
 
 .digital-journal-empty h2 {
+  margin: .2rem 0 0;
   color: #203b68;
-  font-size: 1rem;
+  font-size: 1.05rem;
 }
 
 .digital-journal-empty p {
-  max-width: 360px;
-  margin-bottom: .8rem;
-  color: #77827a;
+  max-width: 400px;
+  margin-bottom: .5rem;
+  color: #64726a;
+  font-size: .78rem;
+  line-height: 1.55;
+}
+
+.digital-journal-list-empty {
+  display: grid;
+  gap: .65rem;
+  padding: .85rem;
+  border: 1px dashed #c8dcd0;
+  border-radius: 12px;
+  background: #f8fbf9;
+}
+
+.digital-journal-list-empty p {
+  margin: 0;
+  color: #64726a;
   font-size: .72rem;
   line-height: 1.5;
 }

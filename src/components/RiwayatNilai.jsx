@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { auth, db, collection, query, where, getDocs } from '../firebase.js'
+import { auth } from '../firebase.js'
+import { getStudentSubmissions } from '../auth.js'
 import './Quiz.css'
 
 function toDateObj(raw) {
@@ -12,11 +13,6 @@ function toDateObj(raw) {
   }
   const d = new Date(raw)
   return isNaN(d.getTime()) ? null : d
-}
-
-function toMillis(raw) {
-  const d = toDateObj(raw)
-  return d ? d.getTime() : 0
 }
 
 function formatTanggal(raw) {
@@ -60,25 +56,8 @@ export default function RiwayatNilai({ user, onClose, onStartQuiz }) {
           return
         }
 
-        // Data diambil dari Firestore collection 'quiz_submissions', filter 'userId == uid'
-        // Tanpa orderBy agar tidak memerlukan Composite Index; pengurutan dilakukan di client.
-        const q = query(
-          collection(db, 'quiz_submissions'),
-          where('userId', '==', auth.currentUser?.uid || currentUid)
-        )
-
-        const snapshot = await getDocs(q)
-        const list = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }))
-
-        // Pastikan terurut dari yang paling baru
-        list.sort((a, b) => {
-          const timeA = toMillis(a.serverReceivedAt || a.submittedAt || a.clientFinishedAt)
-          const timeB = toMillis(b.serverReceivedAt || b.submittedAt || b.clientFinishedAt)
-          return timeB - timeA
-        })
+        // Single Source of Truth bersama LearningProgress melalui getStudentSubmissions()
+        const list = await getStudentSubmissions(currentUid, { throwOnError: true })
 
         if (isMounted) {
           setSubmissions(list)

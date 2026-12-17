@@ -749,23 +749,41 @@ export async function submitQuizSubmission({
 // Alias untuk kompatibilitas kode lama
 export const saveQuizResult = submitQuizSubmission
 
+function toSubmissionMillis(raw) {
+  if (!raw) return 0
+  if (typeof raw === 'object' && typeof raw.toDate === 'function') {
+    return raw.toDate().getTime()
+  }
+  if (typeof raw === 'object' && typeof raw.seconds === 'number') {
+    return raw.seconds * 1000
+  }
+  const time = new Date(raw).getTime()
+  return Number.isNaN(time) ? 0 : time
+}
+
 /**
- * Mengambil riwayat pengerjaan milik siswa itu sendiri
+ * Mengambil riwayat pengerjaan milik siswa itu sendiri (Single Source of Truth: quiz_submissions)
  */
-export async function getStudentSubmissions(userId) {
+export async function getStudentSubmissions(userId, { throwOnError = false } = {}) {
   if (!userId) return []
 
   try {
     const q = query(
       collection(db, 'quiz_submissions'),
       where('userId', '==', userId),
-      limit(50),
     )
     const snap = await getDocs(q)
     const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
-    return list.sort((a, b) => new Date(b.serverReceivedAt || 0) - new Date(a.serverReceivedAt || 0))
+    return list.sort((a, b) => {
+      const timeA = toSubmissionMillis(a.serverReceivedAt || a.submittedAt || a.clientFinishedAt)
+      const timeB = toSubmissionMillis(b.serverReceivedAt || b.submittedAt || b.clientFinishedAt)
+      return timeB - timeA
+    })
   } catch (err) {
     console.warn('Gagal fetch student submissions:', err)
+    if (throwOnError) {
+      throw err
+    }
     return []
   }
 }

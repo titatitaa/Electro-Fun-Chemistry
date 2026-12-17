@@ -1,11 +1,17 @@
 .learning-progress {
   display: grid;
   gap: 1rem;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   color: #293d33;
 }
 
 .learning-progress-heading,
 .learning-progress-card {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: clamp(1rem, 3vw, 1.5rem);
   border: 1px solid rgba(32, 59, 104, .1);
   border-radius: 18px;
@@ -30,6 +36,9 @@
   margin: .25rem 0;
   color: #203b68;
   font-size: clamp(1.35rem, 3vw, 2rem);
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  white-space: normal;
 }
 
 .learning-progress-heading p,
@@ -37,6 +46,9 @@
   color: #66746a;
   font-size: .82rem;
   line-height: 1.55;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  white-space: normal;
 }
 
 .learning-progress-refresh {
@@ -62,19 +74,30 @@
 
 .learning-progress-card-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: .75rem;
+  gap: .5rem .75rem;
+  min-width: 0;
+}
+
+.learning-progress-card-title > div {
+  min-width: 0;
+  flex: 1 1 200px;
 }
 
 .learning-progress-card-title h2 {
   margin: 0;
+  overflow-wrap: break-word;
+  white-space: normal;
 }
 
 .learning-progress-card-title p {
   margin: .25rem 0 0;
   color: #77827a;
   font-size: .72rem;
+  overflow-wrap: break-word;
+  white-space: normal;
 }
 
 .learning-progress-card-title > strong {
@@ -134,8 +157,9 @@
 
 .learning-progress-metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
   gap: .65rem;
+  min-width: 0;
 }
 
 .learning-progress-metric {
@@ -172,14 +196,17 @@
 
 .learning-progress-chart-row {
   display: grid;
-  grid-template-columns: minmax(115px, .7fr) minmax(80px, 1.5fr) minmax(88px, .55fr);
+  grid-template-columns: minmax(0, .75fr) minmax(80px, 1.5fr) minmax(72px, auto);
   align-items: center;
   gap: .65rem;
+  min-width: 0;
 }
 
 .learning-progress-chart-row > span {
+  min-width: 0;
   color: #657369;
   font-size: .68rem;
+  overflow-wrap: break-word;
 }
 
 .learning-progress-chart-row > div {
@@ -280,18 +307,21 @@
 
 .learning-recommendations {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
   gap: .6rem;
+  min-width: 0;
 }
 
 .learning-recommendations article {
   display: grid;
   align-content: start;
   gap: .3rem;
+  min-width: 0;
   padding: .75rem;
   border: 1px solid #e8eee7;
   border-radius: 10px;
   background: #fbfcf9;
+  overflow-wrap: break-word;
 }
 
 .learning-recommendations article > span {
@@ -332,5 +362,11 @@
   .learning-progress-chart-row > strong {
     grid-column: 2;
     grid-row: 1;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1060px) {
+  .app-layout-sidebar:not(.sidebar-is-collapsed) .learning-progress-grid {
+    grid-template-columns: 1fr;
   }
 }

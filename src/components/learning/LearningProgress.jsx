@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { auth } from '../../firebase.js'
+import { getStudentSubmissions } from '../../auth.js'
 import { expandedChapters } from '../../data/expandedCourse.js'
 import { getUserLabLogKey, LEGACY_LAB_LOG_KEY, readLearningActivities, readLearningData } from '../../data/learningStore.js'
 import './LearningProgress.css'
 
-const MODULES_KEY = 'electrofun_progress'
+const MODULE_IDS = ['modul-1', 'modul-2', 'modul-3']
+
 function readArray(key) {
   try {
     const value = JSON.parse(window.localStorage.getItem(key) || '[]')
@@ -14,43 +17,91 @@ function readArray(key) {
   }
 }
 
-export default function LearningProgress({ userId, user }) {
+export default function LearningProgress({ userId, user, activityVersion = 0, completedModules: propCompletedModules = null }) {
   const [refresh, setRefresh] = useState(0)
-  const completedModules = readArray(MODULES_KEY).filter((id) => ['modul-1', 'modul-2', 'modul-3'].includes(id))
+  const [submissions, setSubmissions] = useState([])
+  const [submissionsLoading, setSubmissionsLoading] = useState(false)
+
+  const resolvedUserId = user?.id || user?.uid || userId || 'anonymous'
+  const isGuest = Boolean(user?.isGuest || user?.role === 'guest')
+  const firestoreUid = auth.currentUser?.uid || user?.uid || user?.id || (resolvedUserId !== 'anonymous' ? resolvedUserId : '')
+
+  // Sinkronisasi otomatis dengan Firestore quiz_submissions (Single Source of Truth)
+  useEffect(() => {
+    let active = true
+    async function loadSubmissions() {
+      if (isGuest || !firestoreUid) {
+        if (active) {
+          setSubmissions([])
+          setSubmissionsLoading(false)
+        }
+        return
+      }
+      if (active) setSubmissionsLoading(true)
+      const list = await getStudentSubmissions(firestoreUid)
+      if (active) {
+        setSubmissions(list)
+        setSubmissionsLoading(false)
+      }
+    }
+    loadSubmissions()
+    return () => {
+      active = false
+    }
+  }, [firestoreUid, isGuest, refresh, activityVersion])
+
+  const scopedModulesKey = `electrofun_progress:${user?.id || user?.uid || userId || 'anonymous'}`
+  const completedModules = Array.isArray(propCompletedModules)
+    ? propCompletedModules.filter((id) => MODULE_IDS.includes(id))
+    : readArray(scopedModulesKey).filter((id) => MODULE_IDS.includes(id))
+
   const labObservations = readArray(getUserLabLogKey(userId))
   const legacyLabObservations = readArray(LEGACY_LAB_LOG_KEY)
-  const quizResults = readLearningData(userId, 'quiz-results', [])
   const diagnostics = readLearningData(userId, 'diagnostic', { reports: [] })
   const missions = readLearningData(userId, 'mission', { levels: {}, points: 0 })
   const map = readLearningData(userId, 'concept-map', null)
   const journals = readLearningData(userId, 'digital-journal', [])
   const readChapters = readLearningData(userId, 'course-reading', [])
   const activities = readLearningActivities(userId)
+
   const completedChapterIds = new Set(completedModules)
-  const latestQuiz = quizResults[0]
+  const uniqueQuizModules = new Set(submissions.map((sub) => sub.moduleId).filter(Boolean))
+  const latestQuiz = submissions[0] || null
+  const latestQuizTotal = latestQuiz?.totalQuestions || latestQuiz?.total || 0
+  const latestQuizScore = latestQuiz?.score ?? 0
   const latestDiagnostic = diagnostics.reports?.[0]
   const missionLevels = Object.keys(missions.levels || {})
   const savedMapCount = map && Array.isArray(map.nodes) && map.nodes.length > 0 ? 1 : 0
   const completionPercent = Math.round((completedChapterIds.size / 3) * 100)
+
   const progressBars = [
     { label: 'Bab materi dibuka', value: readChapters.length, total: 8, unit: 'bab' },
     { label: 'Modul ditandai selesai', value: completedChapterIds.size, total: 3, unit: 'modul' },
+    { label: 'Kuis telah diikuti', value: uniqueQuizModules.size, total: 3, unit: 'modul', empty: uniqueQuizModules.size === 0 },
     { label: 'Pengamatan laboratorium', value: labObservations.length, total: 5, unit: 'catatan', empty: labObservations.length === 0 },
     { label: 'Level misi terbuka', value: missionLevels.length, total: 5, unit: 'level' },
-    { label: 'Kuis terbaru', value: latestQuiz?.score ?? 0, total: latestQuiz?.total ?? 0, unit: 'benar', empty: !latestQuiz },
+    { label: 'Kuis terbaru', value: latestQuizScore, total: latestQuizTotal, unit: 'benar', empty: !latestQuiz },
     { label: 'Tes diagnostik terbaru', value: latestDiagnostic?.score ?? 0, total: latestDiagnostic?.total ?? 0, unit: 'benar', empty: !latestDiagnostic },
   ]
   const competencyItems = [
-    { title: 'Konsep dasar larutan', mastered: completedChapterIds.has('modul-1') },
-    { title: 'Praktikum daya hantar', mastered: completedChapterIds.has('modul-2') || labObservations.length > 0 },
-    { title: 'Jenis elektrolit dan ion', mastered: completedChapterIds.has('modul-3') },
+    { title: 'Konsep dasar larutan', mastered: completedChapterIds.has('modul-1') || uniqueQuizModules.has('modul-1') },
+    { title: 'Praktikum daya hantar', mastered: completedChapterIds.has('modul-2') || uniqueQuizModules.has('modul-2') || labObservations.length > 0 },
+    { title: 'Jenis elektrolit dan ion', mastered: completedChapterIds.has('modul-3') || uniqueQuizModules.has('modul-3') },
     { title: 'Menganalisis bukti eksperimen', mastered: labObservations.length >= 2 || missionLevels.length >= 4 },
   ]
+
+  const quizDetailText = submissionsLoading
+    ? 'memuat data dari server...'
+    : submissions.length > 0
+      ? `${submissions.length} percobaan · terakhir ${latestQuizScore}/${latestQuizTotal}`
+      : isGuest
+        ? 'akun tamu tidak tersinkron ke cloud'
+        : 'belum ada hasil kuis tersimpan'
 
   const metrics = [
     { label: 'Modul selesai', value: `${completedChapterIds.size}/3`, detail: 'penanda penyelesaian yang tersimpan' },
     { label: 'Bab materi dibuka', value: `${readChapters.length}/8`, detail: 'bab yang pernah dibuka pada profil ini' },
-    { label: 'Kuis selesai', value: String(quizResults.length), detail: latestQuiz ? `terakhir ${latestQuiz.score}/${latestQuiz.total}` : 'belum ada hasil kuis' },
+    { label: 'Kuis telah diikuti', value: `${uniqueQuizModules.size}/3`, detail: quizDetailText },
     { label: 'Tes diagnostik', value: latestDiagnostic ? latestDiagnostic.category : 'Belum ada', detail: latestDiagnostic ? 'hasil terbaru' : 'selesaikan tes untuk melihat hasil' },
     { label: 'Uji virtual', value: String(labObservations.length), detail: 'pengamatan yang benar-benar dicatat' },
     { label: 'Misi terbuka', value: `${missionLevels.length}/5`, detail: `${missions.points || 0} poin tersimpan` },

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import './LearningFeatureHub.css'
 
 const ConceptMap = lazy(() => import('./ConceptMap.jsx'))
@@ -43,9 +43,13 @@ const featureGroups = [
 
 const featureTitles = Object.fromEntries(featureGroups.flatMap((group) => group.features.map(({ id, title }) => [id, title])))
 
-export default function LearningFeatureHub({ user, onClose, onActivity, initialFeature = '', activityVersion = 0 }) {
+export default function LearningFeatureHub({ user, onClose, onActivity, initialFeature = '', activityVersion = 0, completedModules = null }) {
   const [activeFeature, setActiveFeature] = useState(initialFeature)
-  const userId = user?.id || user?.email || 'anonymous'
+  const userId = user?.id || user?.uid || user?.email || 'anonymous'
+
+  useEffect(() => {
+    setActiveFeature(initialFeature || '')
+  }, [initialFeature, activityVersion])
 
   const componentProps = { userId, user, onActivity }
   const renderFeature = () => {
@@ -55,7 +59,7 @@ export default function LearningFeatureHub({ user, onClose, onActivity, initialF
       case 'mission': return <ChemistryMission {...componentProps} />
       case 'real-life-cases': return <RealLifeCases {...componentProps} />
       case 'molecular-explorer': return <MolecularExplorer {...componentProps} />
-      case 'progress': return <LearningProgress {...componentProps} />
+      case 'progress': return <LearningProgress {...componentProps} activityVersion={activityVersion} completedModules={completedModules} />
       case 'flashcards': return <FlashcardGlossary {...componentProps} />
       case 'digital-journal': return <DigitalChemistryJournal {...componentProps} />
       default: return null

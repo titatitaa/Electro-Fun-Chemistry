@@ -82,39 +82,41 @@ export default function Home({ user, onOpenTeacherDashboard }) {
   const handleNavigate = (targetId) => {
     setActiveNav(targetId)
     if (targetId === 'learning-tools') {
-      setActiveModal('learning-tools')
+      handleOpenLearningFeatures('', 'learning-tools')
       return
     }
     if (targetId === 'kuis') {
-      setQuizModuleId(null)
-      setActiveModal('quiz-page')
+      handleStartQuiz(null, 'kuis')
       return
     }
     if (targetId === 'laboratorium') {
-      setActiveModal('virtual-lab')
+      handleOpenLab('laboratorium')
       return
     }
     if (targetId === 'riwayat-nilai') {
+      setActiveNav('riwayat-nilai')
       setActiveModal('riwayat-nilai')
       return
     }
     if (targetId === 'lkpd') {
-      handleOpenLearningFeatures('digital-journal')
+      handleOpenLearningFeatures('digital-journal', 'lkpd')
       return
     }
     if (targetId === 'simulasi') {
-      handleOpenLab()
+      handleOpenLab('simulasi')
       return
     }
     if (targetId === 'grafik') {
-      handleOpenLearningFeatures('progress')
+      handleOpenLearningFeatures('progress', 'grafik')
       return
     }
     if (targetId === 'video') {
+      setActiveNav('video')
       handleSelectModule('modul-1')
       return
     }
     if (targetId === 'guru') {
+      setActiveNav('guru')
       if (onOpenTeacherDashboard) {
         onOpenTeacherDashboard()
       }
@@ -131,21 +133,32 @@ export default function Home({ user, onOpenTeacherDashboard }) {
     }
     const elem = document.getElementById(targetId)
     if (elem) {
-      closeModal()
+      setActiveModal(null)
+      setQuizModuleId(null)
+      setActiveNav(targetId)
       elem.scrollIntoView({ behavior: 'smooth' })
     }
   }
 
   const handleStartLearning = () => {
+    setActiveNav('materi')
     setActiveModal('module-page:modul-1')
   }
 
-  const handleOpenLab = () => {
+  const handleOpenLab = (navId = 'laboratorium') => {
+    setActiveNav(typeof navId === 'string' ? navId : 'laboratorium')
     setActiveModal('virtual-lab')
   }
 
-  const handleOpenLearningFeatures = (feature = '') => {
-    setActiveNav('learning-tools')
+  const handleOpenLearningFeatures = (feature = '', navId = '') => {
+    const resolvedNav = typeof navId === 'string' && navId
+      ? navId
+      : feature === 'digital-journal'
+        ? 'lkpd'
+        : feature === 'progress'
+          ? 'grafik'
+          : 'learning-tools'
+    setActiveNav(resolvedNav)
     setLearningActivityVersion((value) => value + 1)
     setActiveModal(feature ? `learning-tools:${feature}` : 'learning-tools')
   }
@@ -209,7 +222,8 @@ export default function Home({ user, onOpenTeacherDashboard }) {
     setActiveModal(`module-page:${modId}`)
   }
 
-  const handleStartQuiz = (moduleId = null) => {
+  const handleStartQuiz = (moduleId = null, navId = 'kuis') => {
+    setActiveNav(typeof navId === 'string' ? navId : 'kuis')
     setQuizModuleId(typeof moduleId === 'string' ? moduleId : null)
     setActiveModal('quiz-page')
   }
@@ -217,6 +231,7 @@ export default function Home({ user, onOpenTeacherDashboard }) {
   const closeModal = () => {
     setActiveModal(null)
     setQuizModuleId(null)
+    setActiveNav('beranda')
   }
 
   // Close modal and mobile menu on Escape key
@@ -557,6 +572,7 @@ export default function Home({ user, onOpenTeacherDashboard }) {
             onActivity={handleLearningActivity}
             initialFeature={activeModal.includes(':') ? activeModal.split(':')[1] : ''}
             activityVersion={learningActivityVersion}
+            completedModules={completedModules}
           />
         </Suspense>
       )}

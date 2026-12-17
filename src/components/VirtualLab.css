@@ -4,6 +4,8 @@
   inset: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  box-sizing: border-box;
+  max-width: 100%;
   background:
     radial-gradient(ellipse at 91% 4%, rgba(244, 163, 64, .1), transparent 28rem),
     #f5f7f5;
@@ -16,11 +18,14 @@
   z-index: 10;
   top: 0;
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) minmax(260px, 2fr) minmax(140px, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 1rem;
+  gap: .85rem;
   min-height: 68px;
-  padding: .65rem max(1.25rem, calc((100% - 1400px) / 2));
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: .65rem max(1rem, calc((100% - 1400px) / 2));
   border-bottom: 1px solid rgba(32, 56, 100, .1);
   background: rgba(255, 255, 255, .96);
   box-shadow: 0 3px 14px rgba(32, 56, 100, .05);
@@ -30,6 +35,7 @@
 .virtual-lab-header > div {
   display: grid;
   gap: .12rem;
+  min-width: 0;
   text-align: center;
 }
 
@@ -43,6 +49,8 @@
 .virtual-lab-header > div > strong {
   color: var(--color-navy);
   font-size: .93rem;
+  overflow-wrap: break-word;
+  white-space: normal;
 }
 
 .virtual-lab-back,
@@ -78,6 +86,9 @@
   grid-template-columns: minmax(0, 1.35fr) minmax(0, .65fr);
   align-items: center;
   gap: 1.5rem;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   margin-bottom: 1rem;
   padding: 1.35rem clamp(1.2rem, 3vw, 2rem);
   border: 1px solid rgba(32, 56, 100, .08);
@@ -85,6 +96,10 @@
   background:
     radial-gradient(circle at 97% 5%, rgba(244, 163, 64, .15), transparent 15rem),
     linear-gradient(110deg, #e8f7f2, #fff8ed);
+}
+
+.lab-intro > div {
+  min-width: 0;
 }
 
 .lab-mini-label {
@@ -99,12 +114,16 @@
   color: var(--color-navy);
   font-size: clamp(1.45rem, 3vw, 2.15rem);
   line-height: 1.2;
+  overflow-wrap: break-word;
+  white-space: normal;
 }
 
 .lab-intro > div:first-child > p {
   color: #5b6b61;
   font-size: .84rem;
   line-height: 1.6;
+  overflow-wrap: break-word;
+  white-space: normal;
 }
 
 .lab-research-question {
@@ -159,6 +178,9 @@
   display: grid;
   grid-template-columns: minmax(0, .7fr) minmax(0, 1.8fr);
   gap: .75rem 1.5rem;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   margin-bottom: 1rem;
   padding: clamp(1rem, 2vw, 1.35rem);
   border: 1px solid #dfeae0;
@@ -167,10 +189,16 @@
   box-shadow: 0 5px 18px rgba(32, 56, 100, .04);
 }
 
+.lab-procedure-heading {
+  min-width: 0;
+}
+
 .lab-procedure-heading h2 {
   margin: .2rem 0 .4rem;
   color: var(--color-navy);
   font-size: 1.1rem;
+  overflow-wrap: break-word;
+  white-space: normal;
 }
 
 .lab-procedure-heading p,
@@ -178,6 +206,8 @@
   color: #68766d;
   font-size: .72rem;
   line-height: 1.55;
+  overflow-wrap: break-word;
+  white-space: normal;
 }
 
 .lab-procedure-list {
@@ -222,12 +252,16 @@
 .lab-procedure-list li strong {
   color: #3b5745;
   font-size: .7rem;
+  overflow-wrap: break-word;
+  white-space: normal;
 }
 
 .lab-procedure-list li span {
   color: #738076;
   font-size: .65rem;
   line-height: 1.45;
+  overflow-wrap: break-word;
+  white-space: normal;
 }
 
 .lab-procedure-safety {
@@ -1525,5 +1559,29 @@
     left: 76px;
     width: calc(100% - 76px);
   }
+}
+
+@media (min-width: 769px) and (max-width: 1180px) {
+  .app-layout-sidebar:not(.sidebar-is-collapsed) .lab-intro,
+  .app-layout-sidebar:not(.sidebar-is-collapsed) .lab-procedure,
+  .app-layout-sidebar:not(.sidebar-is-collapsed) .lab-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-layout-sidebar:not(.sidebar-is-collapsed) .lab-procedure-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-layout-sidebar:not(.sidebar-is-collapsed) .lab-tabs {
+    flex-wrap: wrap;
+  }
+}
+
+.lab-field,
+.lab-field select,
+.lab-fields-grid > * {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 

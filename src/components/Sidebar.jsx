@@ -33,23 +33,16 @@ export default function Sidebar({
         onNavigate(targetId)
         break
       case 'laboratorium':
-        if (onOpenLab) onOpenLab()
-        else onNavigate('laboratorium')
+        onNavigate('laboratorium')
         break
       case 'kuis':
-        if (onStartQuiz) onStartQuiz()
-        else onNavigate('kuis')
+        onNavigate('kuis')
         break
       case 'learning-tools':
-        if (onOpenLearningFeatures) onOpenLearningFeatures()
-        else onNavigate('learning-tools')
+        onNavigate('learning-tools')
         break
       case 'guru':
-        if (onOpenTeacherDashboard) {
-          onOpenTeacherDashboard()
-        } else {
-          onNavigate('guru')
-        }
+        onNavigate('guru')
         break
       default:
         onNavigate(targetId)

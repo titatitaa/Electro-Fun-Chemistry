@@ -473,6 +473,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0.75rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .filter-input, .filter-select {
@@ -483,6 +485,10 @@
   color: var(--teacher-text-main);
   outline: none;
   background: #ffffff;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  flex: 1 1 180px;
 }
 
 .filter-input:focus, .filter-select:focus {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { getUserLabLogKey, LEGACY_LAB_LOG_KEY, readLearningData, recordLearningActivity, writeLearningData } from '../../data/learningStore.js'
 import './DigitalChemistryJournal.css'
 
@@ -48,8 +48,18 @@ export default function DigitalChemistryJournal({ userId, user, onActivity }) {
   const [activeId, setActiveId] = useState(entries[0]?.id || '')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const titleInputRef = useRef(null)
+  const shouldFocusNewRef = useRef(false)
   const activeEntry = entries.find((entry) => entry.id === activeId)
   const otherEntries = useMemo(() => entries.filter((entry) => entry.id !== activeId), [entries, activeId])
+
+  useEffect(() => {
+    if (shouldFocusNewRef.current && titleInputRef.current) {
+      shouldFocusNewRef.current = false
+      titleInputRef.current.focus()
+      titleInputRef.current.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+    }
+  }, [activeId])
 
   const persistEntries = (next, message) => {
     setEntries(next)
@@ -66,7 +76,8 @@ export default function DigitalChemistryJournal({ userId, user, onActivity }) {
 
   const addJournal = () => {
     const next = createJournal(user)
-    const saved = persistEntries([next, ...entries], 'Jurnal baru dibuat. Isian ilmiah tetap kosong sampai kamu mengerjakannya.')
+    shouldFocusNewRef.current = true
+    const saved = persistEntries([next, ...entries], 'Jurnal baru dibuat. Silakan isi judul dan rancangan penyelidikanmu.')
     setActiveId(next.id)
     if (saved) {
       recordLearningActivity(userId, {
@@ -123,14 +134,21 @@ export default function DigitalChemistryJournal({ userId, user, onActivity }) {
     <section className="learning-tool digital-journal" aria-labelledby="digital-journal-title">
       <header className="digital-journal-heading">
         <div><span className="digital-journal-kicker">EKSPERIMEN • CATATAN ILMIAH</span><h1 id="digital-journal-title">Jurnal praktikum digital</h1><p>Buat beberapa jurnal, tulis jawabanmu sendiri, lalu tautkan data hasil uji yang benar-benar kamu catat.</p></div>
-        <button type="button" className="digital-journal-primary" onClick={addJournal}>＋ Jurnal baru</button>
+        <button type="button" className="digital-journal-primary" onClick={addJournal}>＋ Buat Jurnal Baru</button>
       </header>
 
       <div className="digital-journal-layout">
         <aside className="digital-journal-list" aria-label="Daftar jurnal tersimpan">
           <h2>Jurnal tersimpan ({entries.length})</h2>
           {entries.length === 0
-            ? <p>Belum ada jurnal. Pilih “Jurnal baru” untuk memulai.</p>
+            ? (
+              <div className="digital-journal-list-empty">
+                <p>Daftar jurnal masih kosong (0). Mulai dokumentasikan eksperimenmu dengan membuat jurnal baru.</p>
+                <button type="button" className="digital-journal-secondary" onClick={addJournal}>
+                  ＋ Buat Jurnal Baru
+                </button>
+              </div>
+            )
             : <ul>{[...entries.filter((entry) => entry.id === activeId), ...otherEntries].map((entry) => (
               <li key={entry.id}><button type="button" className={entry.id === activeId ? 'active' : ''} onClick={() => { setActiveId(entry.id); setNotice('Jurnal dibuka kembali.') }}>
                 <strong>{entry.fields.title || 'Jurnal tanpa judul'}</strong>
@@ -140,7 +158,18 @@ export default function DigitalChemistryJournal({ userId, user, onActivity }) {
         </aside>
 
         {!activeEntry
-          ? <section className="digital-journal-empty" aria-live="polite"><span aria-hidden="true">▤</span><h2>Jurnalmu menunggu untuk diisi</h2><p>Buat jurnal baru untuk mencatat penyelidikan. Jawaban tidak akan diisi otomatis.</p><button type="button" className="digital-journal-primary" onClick={addJournal}>Buat jurnal pertama</button></section>
+          ? (
+            <section className="digital-journal-empty" aria-live="polite">
+              <div className="digital-journal-empty-icon" aria-hidden="true">📝</div>
+              <h2>Belum ada jurnal LKPD Digital</h2>
+              <p>
+                Catat tujuan praktikum, rumusan masalah, hipotesis, prosedur, hingga hasil pengamatan Virtual Lab di sini secara terstruktur.
+              </p>
+              <button type="button" className="digital-journal-primary" onClick={addJournal}>
+                Buat Jurnal Baru
+              </button>
+            </section>
+          )
           : <article className="digital-journal-editor">
             <div className="digital-journal-identity">
               <span><small>Nama peserta didik</small><strong>{activeEntry.author?.name || user?.name || '—'}</strong></span>
@@ -148,10 +177,10 @@ export default function DigitalChemistryJournal({ userId, user, onActivity }) {
               <span><small>Tanggal dibuat</small><strong>{new Date(activeEntry.createdAt).toLocaleDateString('id-ID')}</strong></span>
             </div>
             <div className="digital-journal-sections">
-              {JOURNAL_SECTIONS.map((section) => (
+              {JOURNAL_SECTIONS.map((section, idx) => (
                 <label key={section.key}>
                   <span>{section.label}</span>
-                  <textarea rows={section.rows} value={activeEntry.fields?.[section.key] || ''} placeholder={section.prompt} onChange={(event) => updateEntry((entry) => ({ ...entry, fields: { ...entry.fields, [section.key]: event.target.value } }))} />
+                  <textarea ref={idx === 0 ? titleInputRef : undefined} rows={section.rows} value={activeEntry.fields?.[section.key] || ''} placeholder={section.prompt} onChange={(event) => updateEntry((entry) => ({ ...entry, fields: { ...entry.fields, [section.key]: event.target.value } }))} />
                 </label>
               ))}
             </div>
